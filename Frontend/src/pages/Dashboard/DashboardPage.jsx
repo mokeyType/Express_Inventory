@@ -1,328 +1,536 @@
-import { useEffect, useMemo, useState } from 'react'
-import DashboardCards from '../../components/dashboard/DashboardCards'
-import SalesFilters from '../../components/dashboard/SalesFilters'
-import SalesTable from '../../components/dashboard/SalesTable'
-import LowStockCard from '../../components/dashboard/LowStockCard'
-import AnalyticsSection from '../../components/dashboard/AnalyticsSection'
-import SalesSummary from '../../components/dashboard/SalesSummary'
-import { productService } from '../../services/productService'
-import { salesService } from '../../services/salesService'
-import './DashboardPage.css'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { LOW_STOCK_THRESHOLD, productService } from '@/services/productService'
+import { isAbortError, salesService } from '@/services/salesService'
+import DashboardHeader from '@/components/dashboard/DashboardHeader'
+import DashboardCards from '@/components/dashboard/DashboardCards'
+import RevenueChart from '@/components/dashboard/RevenueChart'
+import SalesVolumeChart from '@/components/dashboard/SalesVolumeChart'
+import LowStockCard from '@/components/dashboard/LowStockCard'
+import RecentSalesTable from '@/components/dashboard/RecentSalesTable'
+import SalesDetailsModal from '@/components/dashboard/SalesDetailsModal'
+import {
+  buildDailySeries,
+  computeOverviewMetrics,
+  formatRangeCaption,
+  getPresetRange,
+} from '@/components/dashboard/analyticsUtils'
 
-const defaultFilters = {
-  mode: 'currentMonth',
-  saleId: '',
-  date: '',
-  startDate: '',
-  endDate: '',
-  productId: '',
-  page: 1,
-  pageSize: 5,
-}
+const DEFAULT_PRESET = 'last7'
+const DEFAULT_HISTORY_PAGE_SIZE = 5
+const LOW_STOCK_PREVIEW_SIZE = 6
 
-function DashboardPage() {
-  const [filters, setFilters] = useState(defaultFilters)
-  const [minimumStock, setMinimumStock] = useState(5)
-  const [sales, setSales] = useState([])
-  const [products, setProducts] = useState([])
-  const [lowStockProducts, setLowStockProducts] = useState([])
-  const [totalPages, setTotalPages] = useState(1)
-  const [totalSalesCount, setTotalSalesCount] = useState(0)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-
-  useEffect(() => {
-    const fetchProducts = async () => {
-      try {
-        const data = await productService.getAllProducts({ page: 0, size: 100, sortBy: 'productId' })
-        setProducts(data)
-      } catch (err) {
-        setError(err.message)
-      }
-    }
-
-    fetchProducts()
-  }, [])
-
-  useEffect(() => {
-    const fetchLowStockProducts = async () => {
-      try {
-        const data = await productService.getLowStockProducts(Number(minimumStock || 1), {
-          page: 0,
-          size: 100,
-          sortBy: 'productId',
-        })
-        setLowStockProducts(data)
-      } catch (err) {
-        setError(err.message)
-      }
-    }
-
-    fetchLowStockProducts()
-  }, [minimumStock])
-
-  useEffect(() => {
-    const fetchSales = async () => {
-      try {
-        setLoading(true)
-        setError(null)
-        const response = await fetchDashboardSales(filters)
-        const normalizedSales = normalizeSales(response.sales)
-        setSales(normalizedSales)
-        setTotalPages(response.totalPages)
-        setTotalSalesCount(response.totalElements)
-      } catch (err) {
-        setSales([])
-        setTotalPages(1)
-        setTotalSalesCount(0)
-        setError(err.message)
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    fetchSales()
-  }, [filters])
-
-  const productOptions = useMemo(
-    () => products.map((product) => ({ id: product.productId, name: product.name })),
-    [products],
-  )
-
-  const analytics = useMemo(() => {
-    const totalAmount = sales.reduce((sum, sale) => sum + getSaleTotal(sale), 0)
-    const totalItems = sales.reduce(
-      (sum, sale) => sum + (sale.itemCount ?? sale.items.length),
-      0,
-    )
-    const totalQuantity = sales.reduce(
-      (sum, sale) => sum + sale.items.reduce((itemSum, item) => itemSum + item.quantity, 0),
-      0,
-    )
-
-    return {
-      totalSales: totalSalesCount,
-      totalAmount,
-      totalItems,
-      totalQuantity,
-      averageSale: sales.length ? totalAmount / sales.length : 0,
-    }
-  }, [sales, totalSalesCount])
-
-  const updateFilters = (nextFilters) => {
-    setFilters({ ...nextFilters, page: 1 })
-  }
-
-  const updatePage = (page) => {
-    setFilters((currentFilters) => ({ ...currentFilters, page }))
-  }
-
-  const resetFilters = () => {
-    setFilters(defaultFilters)
-  }
-
-  return (
-    <section className="dashboard-page">
-      <div className="dashboard-hero">
-        <div>
-          <span className="dashboard-eyebrow">Analytics Dashboard</span>
-          <h1>Sales overview</h1>
-          <p>
-            Track current-month sales by default, inspect filtered transactions, and keep low-stock risks visible for the tenant inventory.
-          </p>
-        </div>
-      </div>
-
-      {error && (
-        <div className="error-banner">
-          <strong>Error:</strong> {error}
-          <button type="button" onClick={() => setError(null)}>
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      <SalesSummary filters={filters} salesCount={totalSalesCount} />
-
-      <SalesFilters
-        filters={filters}
-        productOptions={productOptions}
-        onChange={updateFilters}
-        onReset={resetFilters}
-      />
-
-      <DashboardCards analytics={analytics} />
-
-      <div className="dashboard-grid">
-        <AnalyticsSection analytics={analytics} sales={sales} />
-        <LowStockCard
-          minimumStock={minimumStock}
-          products={lowStockProducts}
-          onMinimumStockChange={setMinimumStock}
-        />
-      </div>
-
-      {loading ? (
-        <div className="dashboard-card loading-state">
-          <div className="spinner"></div>
-          <p>Loading dashboard sales...</p>
-        </div>
-      ) : (
-        <SalesTable
-          sales={sales}
-          currentPage={filters.page}
-          totalPages={totalPages}
-          onPageChange={updatePage}
-          onLoadSaleDetails={loadSaleDetails}
-        />
-      )}
-    </section>
-  )
-}
-
-async function loadSaleDetails(saleId) {
-  const sale = await salesService.getSaleById(saleId)
-  return normalizeSales([sale])[0]
-}
-
-async function fetchDashboardSales(filters) {
-  const pageParams = {
-    page: Math.max(filters.page - 1, 0),
-    size: Number(filters.pageSize),
-    sortBy: 'saleId',
-  }
-
-  if (filters.mode === 'saleId' && filters.saleId.trim()) {
-    const sale = await salesService.getSaleById(filters.saleId.trim())
-    return { sales: [sale], totalPages: 1, totalElements: 1 }
-  }
-
-  if (filters.mode === 'particularDate' && filters.date) {
-    const sales = await salesService.getSalesByDate(filters.date)
-    return paginateLocalSales(sales, filters)
-  }
-
-  if (filters.mode === 'betweenDates' && filters.startDate && filters.endDate) {
-    const page = await salesService.getSalesByDateRange({
-      date1: filters.startDate,
-      date2: filters.endDate,
-      ...pageParams,
-    })
-    return pageToDashboardResult(page)
-  }
-
-  if (filters.mode === 'product' && filters.productId) {
-    const items = await salesService.getSalesByProduct(filters.productId)
-    return paginateLocalSales(groupSaleItems(items), filters)
-  }
-
-  if (filters.mode === 'allSales') {
-    const page = await salesService.getAllSales(pageParams)
-    return pageToDashboardResult(page)
-  }
-
-  const { startDate, endDate } = getCurrentMonthRange()
-  const page = await salesService.getSalesByDateRange({
-    date1: startDate,
-    date2: endDate,
-    ...pageParams,
+function sortSalesMostRecent(sales) {
+  return [...sales].sort((a, b) => {
+    const dateCmp = String(b.saleDate || '').localeCompare(String(a.saleDate || ''))
+    if (dateCmp !== 0) return dateCmp
+    return Number(b.saleId || 0) - Number(a.saleId || 0)
   })
-  return pageToDashboardResult(page)
 }
 
-function pageToDashboardResult(page) {
-  const sales = page?.content ?? []
-  return {
-    sales,
-    totalPages: Math.max(1, page?.totalPages ?? 1),
-    totalElements: page?.totalElements ?? sales.length,
-  }
-}
-
-function paginateLocalSales(sales, filters) {
-  const pageSize = Number(filters.pageSize)
-  const currentPage = Math.max(filters.page - 1, 0)
-  const start = currentPage * pageSize
-
-  return {
-    sales: sales.slice(start, start + pageSize),
-    totalPages: Math.max(1, Math.ceil(sales.length / pageSize)),
-    totalElements: sales.length,
-  }
-}
-
-function getCurrentMonthRange() {
-  const today = new Date()
-  const start = new Date(today.getFullYear(), today.getMonth(), 1)
-  const end = new Date(today.getFullYear(), today.getMonth() + 1, 0)
-
-  return {
-    startDate: formatDateInput(start),
-    endDate: formatDateInput(end),
-  }
-}
-
-function formatDateInput(date) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-function normalizeSales(sales) {
-  return sales.map((sale) => ({
-    ...sale,
-    owner: sale.owner || 'Current tenant',
-    saleTime: sale.saleTime || '',
-    items: (sale.items || []).map(normalizeSaleItem),
-  }))
-}
-
-function normalizeSaleItem(item) {
-  return {
-    ...item,
-    product: {
-      productId: item.productId,
-      name: item.productName || item.product?.name || 'Unknown product',
-      category: item.category || item.product?.category || 'Not provided',
-      brand: item.brand || item.product?.brand || 'Not provided',
-      price: Number(item.price || item.product?.price || calculateUnitPrice(item)),
-    },
-    quantity: Number(item.quantity || 0),
-    amount: Number(item.amount || 0),
-  }
-}
-
-function groupSaleItems(items) {
-  const salesById = new Map()
-
-  items.forEach((item) => {
-    const saleId = item.saleId || item.id
-    const existingSale = salesById.get(saleId) || {
+function groupProductSaleItems(items) {
+  const bySaleId = new Map()
+  for (const item of items) {
+    const saleId = item.saleId ?? item.id
+    const existing = bySaleId.get(saleId) || {
       saleId,
       saleDate: item.saleDate || '',
       saleTime: item.saleTime || '',
-      owner: 'Current tenant',
       items: [],
+      itemCount: 0,
       totalAmount: 0,
     }
-    existingSale.items.push(item)
-    existingSale.totalAmount += Number(item.amount || 0)
-    salesById.set(saleId, existingSale)
+    existing.items.push(item)
+    existing.itemCount += 1
+    existing.totalAmount += Number(item.amount || 0)
+    bySaleId.set(saleId, existing)
+  }
+  return sortSalesMostRecent([...bySaleId.values()])
+}
+
+function DashboardPage() {
+  // Global overview date range (local timezone, never UTC-shifted)
+  const initialRange = useMemo(() => getPresetRange(DEFAULT_PRESET), [])
+  const [preset, setPreset] = useState(DEFAULT_PRESET)
+  const [startDate, setStartDate] = useState(initialRange.startDate)
+  const [endDate, setEndDate] = useState(initialRange.endDate)
+  const [rangeError, setRangeError] = useState('')
+  const [salesRefreshKey, setSalesRefreshKey] = useState(0)
+
+  // Overview sales data (powers KPIs, revenue chart, volume chart, and overview table)
+  const [rangeResult, setRangeResult] = useState({
+    sales: [],
+    totalElements: 0,
+    isComplete: true,
+    cappedAt: 500,
   })
+  const [salesLoading, setSalesLoading] = useState(true)
+  const [salesError, setSalesError] = useState('')
+  const [salesHasLoadedOnce, setSalesHasLoadedOnce] = useState(false)
 
-  return [...salesById.values()].sort((firstSale, secondSale) =>
-    String(secondSale.saleDate).localeCompare(String(firstSale.saleDate)),
+  // Independent current-inventory state (does NOT reload when sales date range changes)
+  const [lowStockProducts, setLowStockProducts] = useState([])
+  const [inventoryCounts, setInventoryCounts] = useState({ total: null, lowStock: null })
+  const [inventoryLoading, setInventoryLoading] = useState(true)
+  const [inventoryError, setInventoryError] = useState('')
+  const [inventoryRefreshKey, setInventoryRefreshKey] = useState(0)
+
+  // Recent sales / advanced sales-history state
+  const [historyMode, setHistoryMode] = useState('overviewRange')
+  const [saleIdQuery, setSaleIdQuery] = useState('')
+  const [specificDate, setSpecificDate] = useState(initialRange.endDate)
+  const [productIdFilter, setProductIdFilter] = useState('')
+  const [historyPage, setHistoryPage] = useState(0)
+  const [historyPageSize, setHistoryPageSize] = useState(DEFAULT_HISTORY_PAGE_SIZE)
+  const [historyRefreshKey, setHistoryRefreshKey] = useState(0)
+
+  const [customHistory, setCustomHistory] = useState({
+    sales: [],
+    totalElements: 0,
+    totalPages: 1,
+  })
+  const [customHistoryLoading, setCustomHistoryLoading] = useState(false)
+  const [customHistoryError, setCustomHistoryError] = useState('')
+  const [customHistoryLoadedOnce, setCustomHistoryLoadedOnce] = useState(false)
+
+  // Lazy-loaded product options for "Filter by product" sales history mode
+  const [productOptions, setProductOptions] = useState([])
+  const productsLoadedRef = useRef(false)
+
+  // Sale details modal
+  const [selectedSaleId, setSelectedSaleId] = useState(null)
+
+  // Stale-response guards
+  const salesRequestIdRef = useRef(0)
+  const historyRequestIdRef = useRef(0)
+
+  // ---- 1. Fetch current inventory alerts independently ----
+  useEffect(() => {
+    const controller = new AbortController()
+    let active = true
+
+    async function loadInventoryAlerts() {
+      setInventoryLoading(true)
+      setInventoryError('')
+      try {
+        const [summary, lowStockPage] = await Promise.all([
+          productService.getInventorySummary({ signal: controller.signal }),
+          productService.getLowStockProductsPage(
+            LOW_STOCK_THRESHOLD,
+            { page: 0, size: LOW_STOCK_PREVIEW_SIZE, sortBy: 'stock' },
+            { signal: controller.signal },
+          ),
+        ])
+
+        if (!active) return
+        setInventoryCounts({ total: summary.total, lowStock: summary.lowStock })
+        setLowStockProducts(lowStockPage.content)
+      } catch (error) {
+        if (isAbortError(error) || !active) return
+        setInventoryError(error?.message || 'Unable to load stock alerts.')
+      } finally {
+        if (active) setInventoryLoading(false)
+      }
+    }
+
+    loadInventoryAlerts()
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [inventoryRefreshKey])
+
+  // ---- 2. Fetch overview sales summary for the selected date range ----
+  useEffect(() => {
+    if (!startDate || !endDate || startDate > endDate) {
+      return undefined
+    }
+
+    const controller = new AbortController()
+    const requestId = ++salesRequestIdRef.current
+
+    async function loadRangeSales() {
+      setSalesLoading(true)
+      setSalesError('')
+      try {
+        const result = await salesService.getRangeSalesSummary(startDate, endDate, {
+          signal: controller.signal,
+        })
+        if (requestId !== salesRequestIdRef.current) return
+        setRangeResult(result)
+        setSalesHasLoadedOnce(true)
+      } catch (error) {
+        if (isAbortError(error) || requestId !== salesRequestIdRef.current) return
+        setSalesError(error?.message || 'Unable to load sales analytics.')
+        setSalesHasLoadedOnce(true)
+      } finally {
+        if (requestId === salesRequestIdRef.current) {
+          setSalesLoading(false)
+        }
+      }
+    }
+
+    loadRangeSales()
+    return () => controller.abort()
+  }, [startDate, endDate, salesRefreshKey])
+
+  // ---- 3. Lazy-load product dropdown options only when "Filter by product" is selected ----
+  useEffect(() => {
+    if (historyMode !== 'product' || productsLoadedRef.current) return undefined
+    const controller = new AbortController()
+    let active = true
+
+    async function loadProductOptions() {
+      try {
+        const result = await productService.getProductsPage(
+          { page: 0, size: 100, sortBy: 'name' },
+          { signal: controller.signal },
+        )
+        if (!active) return
+        productsLoadedRef.current = true
+        setProductOptions(
+          result.content.map((product) => ({ id: product.productId, name: product.name })),
+        )
+      } catch {
+        // Non-fatal: selector remains empty until retried
+      }
+    }
+
+    loadProductOptions()
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [historyMode])
+
+  // ---- 4. Fetch custom sales-history views (only when deviating from overview range or capped) ----
+  const needsServerHistoryFetch =
+    historyMode !== 'overviewRange' || (!rangeResult.isComplete && salesHasLoadedOnce)
+
+  useEffect(() => {
+    if (!needsServerHistoryFetch) return undefined
+
+    const controller = new AbortController()
+    const requestId = ++historyRequestIdRef.current
+
+    async function loadHistory() {
+      setCustomHistoryLoading(true)
+      setCustomHistoryError('')
+
+      try {
+        if (historyMode === 'overviewRange') {
+          const page = await salesService.getSalesByDateRange(
+            { date1: startDate, date2: endDate, page: historyPage, size: historyPageSize, sortBy: 'saleDate' },
+            { signal: controller.signal },
+          )
+          if (requestId !== historyRequestIdRef.current) return
+          setCustomHistory({
+            sales: page?.content ?? [],
+            totalElements: page?.totalElements ?? 0,
+            totalPages: Math.max(1, page?.totalPages ?? 1),
+          })
+        } else if (historyMode === 'allSales') {
+          const page = await salesService.getAllSales(
+            { page: historyPage, size: historyPageSize, sortBy: 'saleId' },
+            { signal: controller.signal },
+          )
+          if (requestId !== historyRequestIdRef.current) return
+          setCustomHistory({
+            sales: page?.content ?? [],
+            totalElements: page?.totalElements ?? 0,
+            totalPages: Math.max(1, page?.totalPages ?? 1),
+          })
+        } else if (historyMode === 'saleId') {
+          const trimmed = saleIdQuery.trim()
+          if (!trimmed) {
+            if (requestId === historyRequestIdRef.current) {
+              setCustomHistory({ sales: [], totalElements: 0, totalPages: 1 })
+            }
+            return
+          }
+          const sale = await salesService.getSaleById(trimmed, { signal: controller.signal })
+          if (requestId !== historyRequestIdRef.current) return
+          setCustomHistory({
+            sales: sale ? [sale] : [],
+            totalElements: sale ? 1 : 0,
+            totalPages: 1,
+          })
+        } else if (historyMode === 'particularDate' && specificDate) {
+          const list = await salesService.getSalesByDate(specificDate, {}, { signal: controller.signal })
+          if (requestId !== historyRequestIdRef.current) return
+          const sorted = sortSalesMostRecent(Array.isArray(list) ? list : [])
+          const start = historyPage * historyPageSize
+          setCustomHistory({
+            sales: sorted.slice(start, start + historyPageSize),
+            totalElements: sorted.length,
+            totalPages: Math.max(1, Math.ceil(sorted.length / historyPageSize)),
+          })
+        } else if (historyMode === 'product') {
+          if (!productIdFilter) {
+            if (requestId === historyRequestIdRef.current) {
+              setCustomHistory({ sales: [], totalElements: 0, totalPages: 1 })
+            }
+            return
+          }
+          const items = await salesService.getSalesByProduct(productIdFilter, {
+            signal: controller.signal,
+          })
+          if (requestId !== historyRequestIdRef.current) return
+          const grouped = groupProductSaleItems(Array.isArray(items) ? items : [])
+          const start = historyPage * historyPageSize
+          setCustomHistory({
+            sales: grouped.slice(start, start + historyPageSize),
+            totalElements: grouped.length,
+            totalPages: Math.max(1, Math.ceil(grouped.length / historyPageSize)),
+          })
+        }
+        setCustomHistoryLoadedOnce(true)
+      } catch (error) {
+        if (isAbortError(error) || requestId !== historyRequestIdRef.current) return
+        setCustomHistory({ sales: [], totalElements: 0, totalPages: 1 })
+        setCustomHistoryError(error?.message || 'Unable to load sales.')
+        setCustomHistoryLoadedOnce(true)
+      } finally {
+        if (requestId === historyRequestIdRef.current) {
+          setCustomHistoryLoading(false)
+        }
+      }
+    }
+
+    loadHistory()
+    return () => controller.abort()
+  }, [
+    needsServerHistoryFetch,
+    historyMode,
+    startDate,
+    endDate,
+    saleIdQuery,
+    specificDate,
+    productIdFilter,
+    historyPage,
+    historyPageSize,
+    historyRefreshKey,
+  ])
+
+  // Derived analytics
+  const rangeCaption = useMemo(
+    () => formatRangeCaption(preset, startDate, endDate),
+    [preset, startDate, endDate],
   )
-}
 
-function calculateUnitPrice(item) {
-  const quantity = Number(item.quantity || 0)
-  return quantity > 0 ? Number(item.amount || 0) / quantity : 0
-}
+  const overviewMetrics = useMemo(
+    () => computeOverviewMetrics(rangeResult.sales, rangeResult.totalElements),
+    [rangeResult.sales, rangeResult.totalElements],
+  )
 
-function getSaleTotal(sale) {
-  return Number(sale.totalAmount || sale.items.reduce((sum, item) => sum + Number(item.amount || 0), 0))
+  const dailySeries = useMemo(
+    () =>
+      buildDailySeries(rangeResult.sales, startDate, endDate, {
+        fillZeros: rangeResult.isComplete,
+      }),
+    [rangeResult.sales, rangeResult.isComplete, startDate, endDate],
+  )
+
+  // Shared overview rows (zero duplicate fetch when rangeResult.isComplete === true)
+  const sortedOverviewSales = useMemo(
+    () => sortSalesMostRecent(rangeResult.sales),
+    [rangeResult.sales],
+  )
+
+  const tableState = useMemo(() => {
+    if (!needsServerHistoryFetch) {
+      const start = historyPage * historyPageSize
+      return {
+        sales: sortedOverviewSales.slice(start, start + historyPageSize),
+        totalElements: sortedOverviewSales.length,
+        totalPages: Math.max(1, Math.ceil(sortedOverviewSales.length / historyPageSize)),
+        loading: salesLoading,
+        hasLoadedOnce: salesHasLoadedOnce,
+        error: salesError,
+      }
+    }
+
+    return {
+      sales: customHistory.sales,
+      totalElements: customHistory.totalElements,
+      totalPages: customHistory.totalPages,
+      loading: customHistoryLoading,
+      hasLoadedOnce: customHistoryLoadedOnce,
+      error: customHistoryError,
+    }
+  }, [
+    needsServerHistoryFetch,
+    sortedOverviewSales,
+    historyPage,
+    historyPageSize,
+    salesLoading,
+    salesHasLoadedOnce,
+    salesError,
+    customHistory,
+    customHistoryLoading,
+    customHistoryLoadedOnce,
+    customHistoryError,
+  ])
+
+  // Handlers
+  const handlePresetChange = (nextPreset) => {
+    setPreset(nextPreset)
+    setRangeError('')
+    if (nextPreset !== 'custom') {
+      const next = getPresetRange(nextPreset)
+      setStartDate(next.startDate)
+      setEndDate(next.endDate)
+      if (historyMode === 'overviewRange') {
+        setHistoryPage(0)
+      }
+    }
+  }
+
+  const handleCustomDateChange = (field, value) => {
+    const nextStart = field === 'startDate' ? value : startDate
+    const nextEnd = field === 'endDate' ? value : endDate
+
+    if (field === 'startDate') setStartDate(value)
+    if (field === 'endDate') setEndDate(value)
+
+    if (nextStart && nextEnd && nextStart > nextEnd) {
+      setRangeError('Start date cannot be after end date.')
+      return
+    }
+
+    setRangeError('')
+    if (historyMode === 'overviewRange') {
+      setHistoryPage(0)
+    }
+  }
+
+  const handleRetrySales = useCallback(() => {
+    setSalesRefreshKey((current) => current + 1)
+  }, [])
+
+  const handleRetryInventory = useCallback(() => {
+    setInventoryRefreshKey((current) => current + 1)
+  }, [])
+
+  const handleRetryHistory = useCallback(() => {
+    if (!needsServerHistoryFetch) {
+      handleRetrySales()
+      return
+    }
+    setHistoryRefreshKey((current) => current + 1)
+  }, [needsServerHistoryFetch, handleRetrySales])
+
+  const handleModeChange = (nextMode) => {
+    setHistoryMode(nextMode)
+    setHistoryPage(0)
+    setCustomHistoryError('')
+  }
+
+  const handleResetHistoryFilters = () => {
+    setHistoryMode('overviewRange')
+    setSaleIdQuery('')
+    setProductIdFilter('')
+    setHistoryPage(0)
+    setCustomHistoryError('')
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <DashboardHeader
+        preset={preset}
+        startDate={startDate}
+        endDate={endDate}
+        rangeError={rangeError}
+        onPresetChange={handlePresetChange}
+        onCustomDateChange={handleCustomDateChange}
+      />
+
+      <DashboardCards
+        metrics={overviewMetrics}
+        rangeCaption={rangeCaption}
+        isComplete={rangeResult.isComplete}
+        salesLoading={salesLoading}
+        salesError={salesError}
+        lowStockCount={inventoryCounts.lowStock}
+        inventoryLoading={inventoryLoading}
+        inventoryError={inventoryError}
+      />
+
+      {/* Primary revenue chart */}
+      <RevenueChart
+        data={dailySeries}
+        totalRevenue={overviewMetrics.totalRevenue}
+        rangeCaption={rangeCaption}
+        isComplete={rangeResult.isComplete}
+        loading={salesLoading}
+        error={salesError}
+        onRetry={handleRetrySales}
+      />
+
+      {/* Secondary analytics + current inventory alerts */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <SalesVolumeChart
+          data={dailySeries}
+          rangeCaption={rangeCaption}
+          loading={salesLoading}
+          error={salesError}
+          onRetry={handleRetrySales}
+        />
+
+        <LowStockCard
+          products={lowStockProducts}
+          totalLowStock={inventoryCounts.lowStock}
+          totalProducts={inventoryCounts.total}
+          loading={inventoryLoading}
+          error={inventoryError}
+          onRetry={handleRetryInventory}
+        />
+      </div>
+
+      {/* Full-width recent sales & preserved sales history filters */}
+      <RecentSalesTable
+        sales={tableState.sales}
+        totalElements={tableState.totalElements}
+        totalPages={tableState.totalPages}
+        page={historyPage}
+        pageSize={historyPageSize}
+        rangeCaption={rangeCaption}
+        historyMode={historyMode}
+        saleIdQuery={saleIdQuery}
+        specificDate={specificDate}
+        productIdFilter={productIdFilter}
+        productOptions={productOptions}
+        loading={tableState.loading}
+        hasLoadedOnce={tableState.hasLoadedOnce}
+        error={tableState.error}
+        onModeChange={handleModeChange}
+        onSaleIdChange={(value) => {
+          setSaleIdQuery(value)
+          setHistoryPage(0)
+        }}
+        onSpecificDateChange={(value) => {
+          setSpecificDate(value)
+          setHistoryPage(0)
+        }}
+        onProductFilterChange={(value) => {
+          setProductIdFilter(value)
+          setHistoryPage(0)
+        }}
+        onResetHistoryFilters={handleResetHistoryFilters}
+        onPageChange={setHistoryPage}
+        onPageSizeChange={(nextSize) => {
+          setHistoryPageSize(nextSize)
+          setHistoryPage(0)
+        }}
+        onRetry={handleRetryHistory}
+        onViewDetails={setSelectedSaleId}
+      />
+
+      <SalesDetailsModal
+        saleId={selectedSaleId}
+        onClose={() => setSelectedSaleId(null)}
+      />
+    </div>
+  )
 }
 
 export default DashboardPage
