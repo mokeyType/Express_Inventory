@@ -1,15 +1,8 @@
 import api from './api'
+import { getNormalizedErrorMessage, isAbortError } from '@/lib/errors'
 
 const MAX_ANALYTICS_PAGES = 5
 const ANALYTICS_PAGE_SIZE = 100
-
-function getErrorMessage(error, fallback) {
-  return error?.response?.data?.message || error?.response?.data?.error || fallback
-}
-
-function isAbortError(error) {
-  return error?.code === 'ERR_CANCELED' || error?.name === 'CanceledError' || error?.name === 'AbortError'
-}
 
 const getAllSales = async (params = {}, { signal } = {}) => {
   try {
@@ -17,7 +10,7 @@ const getAllSales = async (params = {}, { signal } = {}) => {
     return response.data
   } catch (error) {
     if (isAbortError(error)) throw error
-    throw new Error(getErrorMessage(error, 'Unable to load sales. Please try again.'), {
+    throw new Error(getNormalizedErrorMessage(error, 'Unable to load sales. Please try again.'), {
       cause: error,
     })
   }
@@ -29,7 +22,7 @@ const getSaleById = async (id, { signal } = {}) => {
     return response.data
   } catch (error) {
     if (isAbortError(error)) throw error
-    throw new Error(getErrorMessage(error, 'Unable to load sale details. Please try again.'), {
+    throw new Error(getNormalizedErrorMessage(error, 'Unable to load sale details. Please try again.'), {
       cause: error,
     })
   }
@@ -40,7 +33,7 @@ const createSale = async (saleData) => {
     const response = await api.post('/sales/create', saleData)
     return response.data
   } catch (error) {
-    throw new Error(getErrorMessage(error, 'Failed to create sale'), {
+    throw new Error(getNormalizedErrorMessage(error, 'Unable to record sale. Please try again.'), {
       cause: error,
     })
   }
@@ -55,7 +48,7 @@ const getSalesByDate = async (date, params = {}, { signal } = {}) => {
     return response.data
   } catch (error) {
     if (isAbortError(error)) throw error
-    throw new Error(getErrorMessage(error, 'Unable to load sales for this date.'), {
+    throw new Error(getNormalizedErrorMessage(error, 'Unable to load sales for this date.'), {
       cause: error,
     })
   }
@@ -67,7 +60,7 @@ const getSalesByProduct = async (productId, { signal } = {}) => {
     return response.data
   } catch (error) {
     if (isAbortError(error)) throw error
-    throw new Error(getErrorMessage(error, 'Unable to load sales for this product.'), {
+    throw new Error(getNormalizedErrorMessage(error, 'Unable to load sales for this product.'), {
       cause: error,
     })
   }
@@ -82,17 +75,12 @@ const getSalesByDateRange = async (params = {}, { signal } = {}) => {
     return response.data
   } catch (error) {
     if (isAbortError(error)) throw error
-    throw new Error(getErrorMessage(error, 'Unable to load sales for this date range.'), {
+    throw new Error(getNormalizedErrorMessage(error, 'Unable to load sales for this date range.'), {
       cause: error,
     })
   }
 }
 
-/**
- * Fetches summary sales for a date range in bounded batches (up to 500 sales)
- * so overview KPIs and charts reflect the complete period without downloading
- * unbounded sales history. Flags isComplete=false when total sales exceed the cap.
- */
 const getRangeSalesSummary = async (
   date1,
   date2,

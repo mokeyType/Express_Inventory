@@ -16,6 +16,7 @@ import {
   isAbortError,
   productService,
 } from '@/services/productService'
+import { useDelayedFlag } from '@/lib/useDelayedFlag'
 
 const DEFAULT_PAGE_SIZE = 10
 const SEARCH_DEBOUNCE_MS = 350
@@ -240,6 +241,7 @@ function ProductsPage() {
   const products = pageData.content
   const showInitialSkeleton = isLoadingList && !hasLoadedOnce
   const isRefreshing = isLoadingList && hasLoadedOnce
+  const isSlowLoad = useDelayedFlag(isLoadingList, 4500)
 
   // Drawer handlers
   const handleOpenAddDrawer = () => {
@@ -280,7 +282,7 @@ function ProductsPage() {
               : [...existing, created.category].sort((a, b) => a.localeCompare(b)),
           )
         }
-        toast.success('Product added')
+        toast.success('Product added successfully.')
       }
 
       setIsDrawerOpen(false)
@@ -352,6 +354,16 @@ function ProductsPage() {
       </div>
 
       {/* Compact server-backed inventory summary */}
+      {isSlowLoad && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-md border border-border bg-surface-subtle px-4 py-2 text-[13px] text-muted-foreground"
+        >
+          The server is taking longer than usual to respond.
+        </div>
+      )}
+
       <InventorySummary
         summary={summary}
         loading={summaryLoading}

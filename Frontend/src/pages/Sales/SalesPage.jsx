@@ -5,6 +5,8 @@ import { Button, Input } from '@/components/ui'
 import { formatCurrency } from '@/lib/formatters'
 import { isAbortError, productService } from '@/services/productService'
 import { salesService } from '@/services/salesService'
+import { isUncertainOutcome } from '@/lib/errors'
+import { useDelayedFlag } from '@/lib/useDelayedFlag'
 import { cn } from '@/lib/utils'
 import ProductCatalog from '@/components/sales/ProductCatalog'
 import CurrentSalePanel from '@/components/sales/CurrentSalePanel'
@@ -48,6 +50,7 @@ function SalesPage() {
   // Single source of truth for current sale cart (in-memory only, scoped to session)
   const [selectedProducts, setSelectedProducts] = useState([])
   const [submitError, setSubmitError] = useState('')
+  const [submitErrorUncertain, setSubmitErrorUncertain] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [clearDialogOpen, setClearDialogOpen] = useState(false)
   const [mobileCartOpen, setMobileCartOpen] = useState(false)
@@ -238,6 +241,7 @@ function SalesPage() {
     if (availableStock <= 0 || isSubmitting) return
 
     setSubmitError('')
+    setSubmitErrorUncertain(false)
     setSelectedProducts((current) => {
       const existing = current.find((item) => item.productId === product.productId)
       if (!existing) {
@@ -275,6 +279,7 @@ function SalesPage() {
 
   const handleQuantityChange = (productId, nextQuantity) => {
     setSubmitError('')
+    setSubmitErrorUncertain(false)
     setSelectedProducts((current) =>
       current.map((item) => {
         if (item.productId !== productId) return item
@@ -288,6 +293,7 @@ function SalesPage() {
 
   const handleRemoveProduct = (productId) => {
     setSubmitError('')
+    setSubmitErrorUncertain(false)
     setSelectedProducts((current) => current.filter((item) => item.productId !== productId))
   }
 
@@ -304,6 +310,7 @@ function SalesPage() {
   const handleConfirmClearSale = () => {
     setSelectedProducts([])
     setSubmitError('')
+    setSubmitErrorUncertain(false)
     setClearDialogOpen(false)
   }
 
@@ -336,6 +343,7 @@ function SalesPage() {
     submittingRef.current = true
     setIsSubmitting(true)
     setSubmitError('')
+    setSubmitErrorUncertain(false)
 
     try {
       const response = await salesService.createSale(requestPayload)
@@ -360,23 +368,27 @@ function SalesPage() {
       const status = error?.cause?.response?.status
       const message = error?.message || ''
 
-      if (!error?.cause?.response || status >= 500) {
+      if (isUncertainOutcome(error)) {
         // Uncertain outcome: never auto-retry to avoid duplicate sales
+        setSubmitErrorUncertain(true)
         setSubmitError(
-          'Unable to confirm whether this sale was recorded. Please check Sales history before trying again.',
+          'Your selected products have been preserved. Check your sales history before attempting to record this sale again.',
         )
       } else if (status === 400) {
+        setSubmitErrorUncertain(false)
         setSubmitError(
           message || 'Some products no longer have enough stock. Review quantities and try again.',
         )
         await refreshCartStock(selectedProducts)
         refreshCatalog()
       } else if (status === 404) {
+        setSubmitErrorUncertain(false)
         setSubmitError(
           message || 'One or more products are no longer available. Review your sale and try again.',
         )
         refreshCatalog()
       } else {
+        setSubmitErrorUncertain(false)
         setSubmitError(message || 'Unable to record this sale. Please try again.')
       }
     } finally {
@@ -393,9 +405,19 @@ function SalesPage() {
   const isFiltered = Boolean(debouncedSearch || category)
   const showInitialSkeleton = isLoadingCatalog && !hasLoadedOnce
   const isRefreshing = isLoadingCatalog && hasLoadedOnce
+  const isSlowCatalog = useDelayedFlag(isLoadingCatalog, 4500)
 
   return (
     <div className="flex flex-col gap-5 pb-24 lg:pb-0">
+      {isSlowCatalog && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-md border border-border bg-surface-subtle px-4 py-2 text-[13px] text-muted-foreground"
+        >
+          The server is taking longer than usual to respond.
+        </div>
+      )}
       {/* Compact page header with sale date & time controls */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div className="flex flex-col gap-0.5">
@@ -482,6 +504,7 @@ function SalesPage() {
             items={selectedProducts}
             summary={summary}
             error={submitError}
+            errorUncertain={submitErrorUncertain}
             canSubmit={canSubmit}
             isSubmitting={isSubmitting}
             onQuantityChange={handleQuantityChange}
@@ -544,6 +567,7 @@ function SalesPage() {
                 items={selectedProducts}
                 summary={summary}
                 error={submitError}
+                errorUncertain={submitErrorUncertain}
                 canSubmit={canSubmit}
                 isSubmitting={isSubmitting}
                 showHeader={false}

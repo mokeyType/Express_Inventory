@@ -1,10 +1,17 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import api from '../services/api'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { toast } from 'sonner'
+import api, { setUnauthorizedHandler } from '../services/api'
 import AuthContext from './AuthContextInstance'
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
+  const handlingExpiryRef = useRef(false)
+  const userRef = useRef(null)
+
+  useEffect(() => {
+    userRef.current = user
+  }, [user])
 
   const checkAuth = useCallback(async () => {
     setLoading(true)
@@ -12,6 +19,7 @@ export function AuthProvider({ children }) {
     try {
       const response = await api.get('/auth/me')
       setUser(response.data)
+      handlingExpiryRef.current = false
       return response.data
     } catch {
       setUser(null)
@@ -27,6 +35,7 @@ export function AuthProvider({ children }) {
       password: credentials.password,
     })
 
+    handlingExpiryRef.current = false
     setUser(response.data)
     return response.data
   }
@@ -38,6 +47,7 @@ export function AuthProvider({ children }) {
       password: accountData.password,
     })
 
+    handlingExpiryRef.current = false
     setUser(response.data)
     return response.data
   }
@@ -46,9 +56,20 @@ export function AuthProvider({ children }) {
     try {
       await api.post('/auth/logout')
     } finally {
+      handlingExpiryRef.current = false
       setUser(null)
     }
   }
+
+  // Handle confirmed session expiry from protected API calls once (no toast storms or loops)
+  useEffect(() => {
+    return setUnauthorizedHandler(() => {
+      if (!userRef.current || handlingExpiryRef.current) return
+      handlingExpiryRef.current = true
+      setUser(null)
+      toast.error('Your session has expired. Please sign in again to continue.')
+    })
+  }, [])
 
   useEffect(() => {
     let isMounted = true

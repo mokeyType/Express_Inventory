@@ -1,14 +1,16 @@
-import { AlertCircle, Loader2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { AlertCircle, AlertTriangle, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui'
 import { formatCurrency } from '@/lib/formatters'
 
 /**
- * Anchored bottom summary block displaying totals, error alerts,
+ * Anchored bottom summary block displaying totals, clear error / uncertain-outcome alerts,
  * "Complete sale" primary action, and "Clear sale" action.
  */
 function TransactionSummary({
   summary,
   error,
+  errorUncertain = false,
   canSubmit,
   isSubmitting = false,
   hasItems = false,
@@ -40,13 +42,33 @@ function TransactionSummary({
       </div>
 
       {error && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-sm border border-error-border bg-error-subtle px-3 py-2.5 text-[12px] leading-relaxed text-error"
-        >
-          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>{error}</span>
-        </div>
+        errorUncertain ? (
+          <div
+            role="alert"
+            className="flex flex-col gap-2 rounded-sm border border-warning-border bg-warning-subtle px-3 py-2.5 text-[12px] leading-relaxed text-foreground"
+          >
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+              <div className="flex flex-col gap-0.5">
+                <span className="font-semibold text-foreground">
+                  Sale status could not be confirmed
+                </span>
+                <span className="text-muted-foreground">{error}</span>
+              </div>
+            </div>
+            <Button asChild variant="outline" size="sm" className="self-start bg-surface">
+              <Link to="/dashboard#sales-history">View sales history</Link>
+            </Button>
+          </div>
+        ) : (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-sm border border-error-border bg-error-subtle px-3 py-2.5 text-[12px] leading-relaxed text-error"
+          >
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+        )
       )}
 
       <div className="flex flex-col gap-2 pt-0.5">
@@ -57,7 +79,7 @@ function TransactionSummary({
           onClick={onSubmit}
         >
           {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-          <span>{isSubmitting ? 'Completing sale…' : 'Complete sale'}</span>
+          <span>{isSubmitting ? 'Recording sale…' : 'Complete sale'}</span>
         </Button>
 
         {hasItems && (

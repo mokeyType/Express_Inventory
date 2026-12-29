@@ -37,6 +37,7 @@ export {
   DropdownMenuTrigger,
 } from './DropdownMenu'
 export { EmptyState } from './EmptyState'
+export { ErrorBoundary } from './ErrorBoundary'
 export { ErrorState } from './ErrorState'
 export { Input } from './Input'
 export { Label } from './Label'

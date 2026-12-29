@@ -1,21 +1,45 @@
+import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { AppLayout } from '../components/layout'
-import Landing from '../pages/Landing'
-import Dashboard from '../pages/Dashboard'
-import Products from '../pages/Products'
-import Sales from '../pages/Sales'
-import AboutUs from '../pages/AboutUs'
-import UserSettings from '../pages/UserSettings'
-import Login from '../pages/auth/Login'
-import Register from '../pages/auth/Register'
+import Loader from '../components/auth/Loader'
 import ProtectedRoute from './ProtectedRoute'
+
+const Landing = lazy(() => import('../pages/Landing'))
+const Login = lazy(() => import('../pages/auth/Login'))
+const Register = lazy(() => import('../pages/auth/Register'))
+const Dashboard = lazy(() => import('../pages/Dashboard'))
+const Products = lazy(() => import('../pages/Products'))
+const Sales = lazy(() => import('../pages/Sales'))
+const AboutUs = lazy(() => import('../pages/AboutUs'))
+const UserSettings = lazy(() => import('../pages/UserSettings'))
 
 function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<Landing />} />
-      <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<Register />} />
+      <Route
+        path="/"
+        element={
+          <Suspense fallback={<Loader message="Loading ExpressInventory..." />}>
+            <Landing />
+          </Suspense>
+        }
+      />
+      <Route
+        path="/login"
+        element={
+          <Suspense fallback={<Loader message="Loading sign in..." />}>
+            <Login />
+          </Suspense>
+        }
+      />
+      <Route
+        path="/register"
+        element={
+          <Suspense fallback={<Loader message="Loading registration..." />}>
+            <Register />
+          </Suspense>
+        }
+      />
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
           <Route path="/home" element={<Navigate to="/dashboard" replace />} />

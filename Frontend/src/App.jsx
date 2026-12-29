@@ -1,10 +1,8 @@
 import { BrowserRouter as Router } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import { ThemeProvider } from './context/ThemeContext'
-import { Toaster, TooltipProvider } from './components/ui'
+import { ErrorBoundary, Toaster, TooltipProvider } from './components/ui'
 import AppRoutes from './routes/AppRoutes'
-import './App.css'
-import './CompactUI.css'
 
 function App() {
   return (
@@ -12,9 +10,11 @@ function App() {
       <ThemeProvider>
         <AuthProvider>
           <TooltipProvider>
-            <div className="app-shell">
-              <AppRoutes />
-            </div>
+            <ErrorBoundary>
+              <div className="min-h-screen w-full bg-canvas text-foreground">
+                <AppRoutes />
+              </div>
+            </ErrorBoundary>
             <Toaster />
           </TooltipProvider>
         </AuthProvider>

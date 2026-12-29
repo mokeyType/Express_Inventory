@@ -2,7 +2,8 @@ import { Toaster as Sonner } from 'sonner'
 import { useTheme } from '@/context/useTheme'
 
 /**
- * Application toast container themed with ExpressInventory semantic tokens.
+ * Single application-level toast container themed with semantic tokens.
+ * Leaves room above mobile persistent action bars (e.g., POS bottom summary).
  */
 function Toaster(props) {
   const { resolvedTheme } = useTheme()
@@ -12,6 +13,8 @@ function Toaster(props) {
       theme={resolvedTheme}
       position="bottom-right"
       closeButton
+      duration={4000}
+      mobileOffset={{ bottom: 88, left: 16, right: 16 }}
       toastOptions={{
         style: {
           fontFamily: 'var(--font-sans)',

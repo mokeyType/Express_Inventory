@@ -1,4 +1,5 @@
-import { ChevronLeft, ChevronRight, Eye, Loader2, Receipt, SlidersHorizontal, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ChevronLeft, ChevronRight, Eye, Loader2, Plus, Receipt, SlidersHorizontal, X } from 'lucide-react'
 import { useState } from 'react'
 import {
   Button,
@@ -206,12 +207,29 @@ function RecentSalesTable({
         </div>
       ) : sales.length === 0 ? (
         <div className="border-t border-border p-4">
-          <EmptyState
-            icon={Receipt}
-            title="No sales in this period"
-            description="Try selecting a different date range or adjust your filters."
-            className="border-0 bg-transparent"
-          />
+          {historyMode === 'allSales' ? (
+            <EmptyState
+              icon={Receipt}
+              title="No sales recorded yet"
+              description="Record your first sale to start tracking business performance."
+              className="border-0 bg-transparent"
+              action={
+                <Button asChild size="sm">
+                  <Link to="/sales">
+                    <Plus strokeWidth={2.25} />
+                    <span>New sale</span>
+                  </Link>
+                </Button>
+              }
+            />
+          ) : (
+            <EmptyState
+              icon={Receipt}
+              title="No sales in this period"
+              description="Try selecting a different date range or adjust your filters."
+              className="border-0 bg-transparent"
+            />
+          )}
         </div>
       ) : (
         <Table

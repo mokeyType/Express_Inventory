@@ -1,165 +1,131 @@
-import './AboutUs.css'
+import { Briefcase, Code2, ExternalLink, Mail } from 'lucide-react'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui'
 
 const strengths = [
   {
-    label: 'Product Focus',
-    text: 'Designed around real store workflows, from product tracking to sales visibility.',
+    label: 'Product focus',
+    text: 'Designed around everyday store workflows, from stock tracking to sales visibility.',
   },
   {
-    label: 'Clean Experience',
-    text: 'Built with a calm interface, readable data, and task-first layouts.',
+    label: 'Clear workspace',
+    text: 'Readable tables, consistent controls and task-first layouts built for daily use.',
   },
   {
-    label: 'Scalable Thinking',
-    text: 'Structured to support authenticated users, private data, and growing inventory needs.',
+    label: 'Account-scoped data',
+    text: 'Separate authenticated workspaces keep each store’s products and sales organized.',
   },
 ]
 
 const techStack = [
-  ['React', 'Reusable components, hooks, and route-based pages.'],
-  ['CSS', 'Responsive page styles with consistent cards, spacing, and states.'],
+  ['React', 'Component-driven UI, hooks and client-side routing.'],
+  ['Tailwind CSS', 'Semantic light and dark mode design tokens with consistent spacing.'],
   ['Vite', 'Fast local development and optimized production builds.'],
-  ['Spring Boot', 'REST API foundation for inventory, sales, and user workflows.'],
-  ['Java', 'Typed backend logic with maintainable service structure.'],
-  ['Database', 'Persistent storage for products, sales, and account data.'],
+  ['Spring Boot', 'REST API layer for inventory, sales and authentication workflows.'],
+  ['Java', 'Typed backend logic with transactional sale recording.'],
+  ['TiDB Cloud', 'Persistent MySQL-compatible storage for products, sales and accounts.'],
 ]
 
 const socialLinks = [
   {
-    label: 'Gmail',
+    label: 'Email',
     href: 'mailto:asmehta667@gmail.com',
-    icon: 'mail',
-  },
-  {
-    label: 'Instagram',
-    href: 'https://www.instagram.com/anuj__mehta01/',
-    icon: 'camera',
+    icon: Mail,
   },
   {
     label: 'LinkedIn',
     href: 'https://www.linkedin.com/in/anuj-mehta-6283bb28b/',
-    icon: 'briefcase',
+    icon: Briefcase,
   },
   {
     label: 'GitHub',
     href: 'https://github.com/mokeyType',
-    icon: 'code',
+    icon: Code2,
   },
 ]
 
+/**
+ * Clean, design-system-aligned About page.
+ */
 function AboutUs() {
   return (
-    <section className="about-page">
-      <div className="about-hero">
-        <div className="about-hero-copy">
-          <span className="about-eyebrow">About ExpressInventory</span>
-          <h1>Building a cleaner way to manage inventory and sales.</h1>
-          <p>
-            ExpressInventory is a full-stack inventory and sales management app created to help
-            store owners keep products, sales, and business activity organized in one focused
-            workspace.
-          </p>
-        </div>
-
-        <div className="about-signature-card">
-          <span>Created by</span>
-          <strong>Anuj Mehta</strong>
-          <p>Full-stack developer focused on practical business tools and polished interfaces.</p>
-        </div>
+    <div className="flex max-w-5xl flex-col gap-5">
+      <div className="flex flex-col gap-0.5">
+        <h1 className="ei-page-heading">About</h1>
+        <p className="text-[14px] text-muted-foreground">
+          Background and technology behind ExpressInventory.
+        </p>
       </div>
 
-      <div className="about-grid">
-        <article className="profile-card">
-          <h2>What I&apos;m Building</h2>
-          <p>
-            My goal with ExpressInventory is to create a simple, professional system that makes
-            everyday store management easier. The app focuses on clear workflows, quick access to
-            important data, and a design that feels reliable during daily use.
-          </p>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Practical inventory and sales software</CardTitle>
+            <CardDescription>
+              Built to help shopkeepers and small business owners keep products, stock levels and
+              recorded sales organized in one workspace.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="grid grid-cols-1 gap-4 border-t border-border pt-4 sm:grid-cols-3">
+              {strengths.map((item) => (
+                <li key={item.label} className="flex flex-col gap-1">
+                  <span className="text-[13px] font-semibold text-foreground">{item.label}</span>
+                  <span className="text-[13px] leading-relaxed text-muted-foreground">
+                    {item.text}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
 
-          <ul className="profile-list">
-            {strengths.map((item) => (
-              <li key={item.label}>
-                <strong>{item.label}</strong>
-                <span>{item.text}</span>
-              </li>
-            ))}
-          </ul>
-        </article>
-
-        <aside className="social-card">
-          <h2>Connect With Me</h2>
-          <p>Follow the project, see more work, or connect professionally.</p>
-          <ul className="social-list">
-            {socialLinks.map((link) => (
-              <li key={link.label}>
-                <a href={link.href} target="_blank" rel="noreferrer">
-                  <SocialIcon type={link.icon} />
-                  {link.label}
+        <Card>
+          <CardHeader>
+            <CardTitle>Created by</CardTitle>
+            <CardDescription>Anuj Mehta — Full-stack developer</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-2">
+            {socialLinks.map((link) => {
+              const Icon = link.icon
+              return (
+                <a
+                  key={link.label}
+                  href={link.href}
+                  target={link.href.startsWith('mailto:') ? undefined : '_blank'}
+                  rel={link.href.startsWith('mailto:') ? undefined : 'noreferrer'}
+                  className="flex h-9 items-center justify-between gap-2 rounded-sm border border-border bg-surface px-3 text-[13px] font-medium text-foreground ei-transition hover:bg-surface-subtle hover:border-border-strong ei-focus-ring"
+                >
+                  <span className="flex items-center gap-2">
+                    <Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                    <span>{link.label}</span>
+                  </span>
+                  <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
                 </a>
-              </li>
-            ))}
-          </ul>
-        </aside>
+              )
+            })}
+          </CardContent>
+        </Card>
       </div>
 
-      <article className="tech-card">
-        <div className="tech-head">
-          <span className="about-eyebrow">Tech Highlights</span>
-          <h2>Built with a modern full-stack foundation</h2>
-          <p>
-            The project combines a React frontend with a Spring Boot backend, keeping the interface
-            responsive while giving the app a structured API layer for real inventory operations.
-          </p>
-        </div>
-
-        <ul className="tech-list">
-          {techStack.map(([name, description]) => (
-            <li key={name}>
-              <strong>{name}</strong>
-              <span>{description}</span>
-            </li>
-          ))}
-        </ul>
-      </article>
-    </section>
-  )
-}
-
-function SocialIcon({ type }) {
-  const icons = {
-    mail: (
-      <>
-        <path d="M4 6h16v12H4V6Z" />
-        <path d="m4 7 8 6 8-6" />
-      </>
-    ),
-    camera: (
-      <>
-        <path d="M6 7h1.5l1-2h7l1 2H18a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3Z" />
-        <path d="M12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" />
-      </>
-    ),
-    briefcase: (
-      <>
-        <path d="M9 6V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1" />
-        <path d="M4 7h16v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z" />
-        <path d="M4 12h16" />
-      </>
-    ),
-    code: (
-      <>
-        <path d="m8 9-4 3 4 3" />
-        <path d="m16 9 4 3-4 3" />
-        <path d="m14 5-4 14" />
-      </>
-    ),
-  }
-
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      {icons[type]}
-    </svg>
+      <Card>
+        <CardHeader>
+          <CardTitle>Technology stack</CardTitle>
+          <CardDescription>
+            Core technologies powering the frontend interface and backend API.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <dl className="grid grid-cols-1 gap-4 border-t border-border pt-4 sm:grid-cols-2 lg:grid-cols-3">
+            {techStack.map(([name, description]) => (
+              <div key={name} className="flex flex-col gap-0.5">
+                <dt className="text-[13px] font-semibold text-foreground">{name}</dt>
+                <dd className="text-[13px] leading-relaxed text-muted-foreground">{description}</dd>
+              </div>
+            ))}
+          </dl>
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 

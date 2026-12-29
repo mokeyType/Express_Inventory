@@ -1,80 +1,37 @@
-import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useAuth } from '../context/useAuth'
-import './UserSettings.css'
+import { LogOut, Monitor, Moon, Sun } from 'lucide-react'
+import { useAuth } from '@/context/useAuth'
+import { useTheme } from '@/context/useTheme'
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui'
+import { cn } from '@/lib/utils'
 
+const themeOptions = [
+  { value: 'light', label: 'Light', description: 'Bright surfaces for well-lit workspaces.', icon: Sun },
+  { value: 'dark', label: 'Dark', description: 'Dim surfaces for low-light environments.', icon: Moon },
+  { value: 'system', label: 'System', description: 'Match your device appearance setting.', icon: Monitor },
+]
+
+function getInitials(name) {
+  if (!name || typeof name !== 'string') return 'U'
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return 'U'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+}
+
+/**
+ * Account settings page displaying only real AuthContext details,
+ * theme preference controls, and session sign-out.
+ */
 function UserSettings() {
   const navigate = useNavigate()
   const { logout, user } = useAuth()
-  const displayName = user?.name || 'Signed-in user'
-  const displayEmail = user?.email || 'Email will appear after backend redeploy'
-  const authProvider = user?.authProvider === 'GOOGLE' ? 'Google account' : 'Email and password'
-  const avatarInitial = displayName.trim().charAt(0).toUpperCase() || 'U'
-  const [formData, setFormData] = useState({
-    username: '',
-    bio: '',
-  })
-  const [passwordData, setPasswordData] = useState({
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: '',
-  })
-  const [messages, setMessages] = useState({
-    profile: null,
-    password: null,
-    error: null,
-  })
+  const { theme, setTheme } = useTheme()
 
-  const handleProfileChange = (e) => {
-    const { name, value } = e.target
-    setFormData((prev) => ({ ...prev, [name]: value }))
-  }
-
-  const handlePasswordChange = (e) => {
-    const { name, value } = e.target
-    setPasswordData((prev) => ({ ...prev, [name]: value }))
-  }
-
-  const handleUpdateProfile = (e) => {
-    e.preventDefault()
-    if (!formData.username.trim()) {
-      setMessages({ ...messages, error: 'Username cannot be empty.' })
-      return
-    }
-    setMessages({
-      profile: 'Profile updated successfully!',
-      password: null,
-      error: null,
-    })
-    setTimeout(() => setMessages({ profile: null, password: null, error: null }), 3000)
-  }
-
-  const handleUpdatePassword = (e) => {
-    e.preventDefault()
-    if (!passwordData.currentPassword || !passwordData.newPassword || !passwordData.confirmPassword) {
-      setMessages({ ...messages, error: 'All password fields are required.' })
-      return
-    }
-    if (passwordData.newPassword !== passwordData.confirmPassword) {
-      setMessages({ ...messages, error: 'New password and confirm password do not match.' })
-      return
-    }
-    if (passwordData.newPassword.length < 6) {
-      setMessages({ ...messages, error: 'New password must be at least 6 characters.' })
-      return
-    }
-    setMessages({
-      profile: null,
-      password: 'Password changed successfully!',
-      error: null,
-    })
-    setPasswordData({
-      currentPassword: '',
-      newPassword: '',
-      confirmPassword: '',
-    })
-    setTimeout(() => setMessages({ profile: null, password: null, error: null }), 3000)
-  }
+  const displayName = user?.name?.trim() || 'Signed-in user'
+  const displayEmail = user?.email || 'Not available'
+  const authProvider = user?.authProvider === 'GOOGLE' ? 'Google' : 'Email and password'
+  const avatarInitials = getInitials(user?.name)
 
   const handleLogout = async () => {
     await logout()
@@ -82,132 +39,115 @@ function UserSettings() {
   }
 
   return (
-    <section className="settings-page">
-      <div className="settings-hero">
-        <span className="eyebrow">Settings</span>
-        <h1>User Settings</h1>
-        <p>
-          Manage your profile information, change your password, and control your account access.
+    <div className="flex max-w-4xl flex-col gap-5">
+      <div className="flex flex-col gap-0.5">
+        <h1 className="ei-page-heading">Settings</h1>
+        <p className="text-[14px] text-muted-foreground">
+          Review your account details, appearance preference and active session.
         </p>
       </div>
 
-      <div className="settings-grid">
-        <div>
-          {messages.error && <div className="error-message">{messages.error}</div>}
-
-          <div className="settings-card">
-            <h2>Update Profile</h2>
-            <p>Change your username and personal information.</p>
-            {messages.profile && <div className="success-message">{messages.profile}</div>}
-            <form onSubmit={handleUpdateProfile}>
-              <div className="form-group">
-                <label htmlFor="username">Username</label>
-                <input
-                  id="username"
-                  type="text"
-                  name="username"
-                  value={formData.username}
-                  onChange={handleProfileChange}
-                  placeholder="Enter your username"
-                />
-              </div>
-              <div className="form-group">
-                <label htmlFor="bio">Bio</label>
-                <textarea
-                  id="bio"
-                  name="bio"
-                  value={formData.bio}
-                  onChange={handleProfileChange}
-                  placeholder="Tell us about yourself (optional)"
-                />
-              </div>
-              <div className="form-actions">
-                <button type="submit" className="btn-primary">
-                  Save Changes
-                </button>
-              </div>
-            </form>
-          </div>
-
-          <div className="settings-card">
-            <h2>Change Password</h2>
-            <p>Keep your account secure by updating your password regularly.</p>
-            {messages.password && <div className="success-message">{messages.password}</div>}
-            <form onSubmit={handleUpdatePassword}>
-              <div className="form-group">
-                <label htmlFor="currentPassword">Current Password</label>
-                <input
-                  id="currentPassword"
-                  type="password"
-                  name="currentPassword"
-                  value={passwordData.currentPassword}
-                  onChange={handlePasswordChange}
-                  placeholder="Enter your current password"
-                />
-              </div>
-              <div className="form-group">
-                <label htmlFor="newPassword">New Password</label>
-                <input
-                  id="newPassword"
-                  type="password"
-                  name="newPassword"
-                  value={passwordData.newPassword}
-                  onChange={handlePasswordChange}
-                  placeholder="Enter your new password"
-                />
-              </div>
-              <div className="form-group">
-                <label htmlFor="confirmPassword">Confirm New Password</label>
-                <input
-                  id="confirmPassword"
-                  type="password"
-                  name="confirmPassword"
-                  value={passwordData.confirmPassword}
-                  onChange={handlePasswordChange}
-                  placeholder="Confirm your new password"
-                />
-              </div>
-              <div className="form-actions">
-                <button type="submit" className="btn-primary">
-                  Update Password
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-
-        <div className="settings-sidebar">
-          <div className="settings-card account-card">
-            <div className="account-avatar" aria-hidden="true">
-              {avatarInitial}
+      {/* Account details */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Account</CardTitle>
+          <CardDescription>
+            Details for the account currently signed in to ExpressInventory.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-5">
+          <div className="flex items-center gap-3.5">
+            <span
+              aria-hidden="true"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary-subtle text-[15px] font-semibold text-primary"
+            >
+              {avatarInitials}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[16px] font-semibold text-foreground">{displayName}</p>
+              <p className="truncate text-[13px] text-muted-foreground">{displayEmail}</p>
             </div>
-            <div className="account-summary">
-              <span className="account-label">Signed in as</span>
-              <h2>{displayName}</h2>
-              <p>{displayEmail}</p>
-            </div>
-            <dl className="account-details">
-              <div>
-                <dt>User ID</dt>
-                <dd>{user?.userId ?? '-'}</dd>
-              </div>
-              <div>
-                <dt>Login method</dt>
-                <dd>{authProvider}</dd>
-              </div>
-            </dl>
           </div>
 
-          <div className="settings-card danger-card">
-            <h2>Account access</h2>
-            <p>Sign out from this browser session when you are done.</p>
-            <button type="button" onClick={handleLogout} className="btn-danger">
-              Logout
-            </button>
+          <dl className="grid grid-cols-1 gap-4 border-t border-border pt-4 text-[13px] sm:grid-cols-2">
+            <div className="flex flex-col gap-0.5">
+              <dt className="text-muted-foreground">Account ID</dt>
+              <dd className="font-medium text-foreground tabular-nums">{user?.userId ?? '—'}</dd>
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <dt className="text-muted-foreground">Sign-in method</dt>
+              <dd className="font-medium text-foreground">{authProvider}</dd>
+            </div>
+          </dl>
+        </CardContent>
+      </Card>
+
+      {/* Theme preference */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Appearance</CardTitle>
+          <CardDescription>
+            Choose how ExpressInventory looks on this browser.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div
+            role="radiogroup"
+            aria-label="Theme preference"
+            className="grid grid-cols-1 gap-2.5 sm:grid-cols-3"
+          >
+            {themeOptions.map((option) => {
+              const Icon = option.icon
+              const selected = theme === option.value
+
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setTheme(option.value)}
+                  className={cn(
+                    'flex flex-col items-start gap-1.5 rounded-md border p-3.5 text-left',
+                    'ei-transition ei-focus-ring hover:border-border-strong',
+                    selected
+                      ? 'border-primary bg-primary-subtle/50'
+                      : 'border-border bg-surface',
+                  )}
+                >
+                  <div className="flex items-center gap-2">
+                    <Icon
+                      className={cn('h-4 w-4', selected ? 'text-primary' : 'text-muted-foreground')}
+                      aria-hidden="true"
+                    />
+                    <span className="text-[14px] font-medium text-foreground">{option.label}</span>
+                  </div>
+                  <span className="text-[12px] leading-snug text-muted-foreground">
+                    {option.description}
+                  </span>
+                </button>
+              )
+            })}
           </div>
-        </div>
-      </div>
-    </section>
+        </CardContent>
+      </Card>
+
+      {/* Session sign-out */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Session</CardTitle>
+          <CardDescription>
+            Sign out from this browser session when you are finished.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button variant="destructive-outline" onClick={handleLogout}>
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            <span>Sign out</span>
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 

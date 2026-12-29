@@ -9,6 +9,7 @@ function CurrentSalePanel({
   items,
   summary,
   error,
+  errorUncertain = false,
   canSubmit,
   isSubmitting = false,
   onQuantityChange,
@@ -55,6 +56,7 @@ function CurrentSalePanel({
       <TransactionSummary
         summary={summary}
         error={error}
+        errorUncertain={errorUncertain}
         canSubmit={canSubmit}
         isSubmitting={isSubmitting}
         hasItems={items.length > 0}

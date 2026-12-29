@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Suspense, useCallback, useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
+import { ErrorBoundary, Skeleton } from '@/components/ui'
 import { AppHeader } from './AppHeader'
 import { AppSidebar } from './AppSidebar'
 import { MobileSidebar } from './MobileSidebar'
+import { OfflineBanner } from './OfflineBanner'
 import { PageContainer } from './PageContainer'
 
 const SIDEBAR_STORAGE_KEY = 'ei-sidebar-collapsed'
@@ -15,9 +17,27 @@ function getInitialCollapsed() {
   }
 }
 
+function RouteContentFallback() {
+  return (
+    <div aria-busy="true" aria-label="Loading page" className="flex flex-col gap-5">
+      <div className="flex flex-col gap-1.5">
+        <Skeleton className="h-7 w-40" />
+        <Skeleton className="h-4 w-64" />
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Skeleton className="h-24 w-full rounded-md" />
+        <Skeleton className="h-24 w-full rounded-md" />
+        <Skeleton className="h-24 w-full rounded-md" />
+      </div>
+      <Skeleton className="h-72 w-full rounded-md" />
+    </div>
+  )
+}
+
 /**
  * Persistent authenticated workspace shell combining desktop sidebar,
- * mobile navigation drawer, compact header, and main page container.
+ * mobile navigation drawer, compact header, offline banner, error boundary,
+ * and route-level suspense fallback inside PageContainer.
  */
 function AppLayout() {
   const { pathname, hash } = useLocation()
@@ -39,7 +59,6 @@ function AppLayout() {
   // Handle in-page anchor navigation (e.g., Sales history -> /dashboard#sales-history)
   useEffect(() => {
     if (!hash) {
-      window.scrollTo({ top: 0, behavior: 'auto' })
       return undefined
     }
 
@@ -72,8 +91,13 @@ function AppLayout() {
           onToggleSidebar={toggleSidebar}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
+        <OfflineBanner />
         <PageContainer>
-          <Outlet />
+          <ErrorBoundary key={pathname}>
+            <Suspense fallback={<RouteContentFallback />}>
+              <Outlet />
+            </Suspense>
+          </ErrorBoundary>
         </PageContainer>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import api from './api'
+import { getNormalizedErrorMessage, isAbortError } from '@/lib/errors'
 
 export const LOW_STOCK_THRESHOLD = 5
 export const OUT_OF_STOCK_MIN = 1
@@ -26,26 +27,16 @@ function normalizePageResponse(data, fallbackSize = 10) {
   }
 }
 
-function getErrorMessage(error, fallback) {
-  return error?.response?.data?.message || error?.response?.data?.error || fallback
-}
-
-function isAbortError(error) {
-  return error?.code === 'ERR_CANCELED' || error?.name === 'CanceledError' || error?.name === 'AbortError'
-}
-
 export { isAbortError }
 
 export const productService = {
-  // ---- Full paginated responses (used by redesigned Products page) ----
-
   getProductsPage: async (params = {}, { signal } = {}) => {
     try {
       const response = await api.get('/product/all/paginated', { params, signal })
       return normalizePageResponse(response.data, params.size)
     } catch (error) {
       if (isAbortError(error)) throw error
-      throw new Error(getErrorMessage(error, 'Unable to load products. Please try again.'), {
+      throw new Error(getNormalizedErrorMessage(error, 'Unable to load products. Please try again.'), {
         cause: error,
       })
     }
@@ -60,7 +51,7 @@ export const productService = {
       return normalizePageResponse(response.data, params.size)
     } catch (error) {
       if (isAbortError(error)) throw error
-      throw new Error(getErrorMessage(error, 'Unable to search products. Please try again.'), {
+      throw new Error(getNormalizedErrorMessage(error, 'Unable to search products. Please try again.'), {
         cause: error,
       })
     }
@@ -76,7 +67,7 @@ export const productService = {
     } catch (error) {
       if (isAbortError(error)) throw error
       throw new Error(
-        getErrorMessage(error, 'Unable to load low-stock products. Please try again.'),
+        getNormalizedErrorMessage(error, 'Unable to load low-stock products. Please try again.'),
         { cause: error },
       )
     }
@@ -92,16 +83,12 @@ export const productService = {
     } catch (error) {
       if (isAbortError(error)) throw error
       throw new Error(
-        getErrorMessage(error, 'Unable to load products for this category. Please try again.'),
+        getNormalizedErrorMessage(error, 'Unable to load products for this category. Please try again.'),
         { cause: error },
       )
     }
   },
 
-  /**
-   * Fetches exact server-side counts across the entire inventory using size=1 queries
-   * without downloading the full product catalog.
-   */
   getInventorySummary: async ({ signal } = {}) => {
     const [totalResult, lowStockResult, outOfStockResult] = await Promise.allSettled([
       api.get('/product/all/paginated', { params: { page: 0, size: 1, sortBy: 'productId' }, signal }),
@@ -127,14 +114,12 @@ export const productService = {
     }
   },
 
-  // ---- Existing array-returning methods preserved for DashboardPage & SalesPage ----
-
   getAllProducts: async (params = {}) => {
     try {
       const response = await api.get('/product/all/paginated', { params })
       return extractResponseData(response)
     } catch (error) {
-      throw new Error(getErrorMessage(error, 'Failed to fetch products'), {
+      throw new Error(getNormalizedErrorMessage(error, 'Unable to load inventory.'), {
         cause: error,
       })
     }
@@ -145,7 +130,7 @@ export const productService = {
       const response = await api.get(`/product/${id}`)
       return response.data
     } catch (error) {
-      throw new Error(getErrorMessage(error, 'Failed to fetch product'), {
+      throw new Error(getNormalizedErrorMessage(error, 'Unable to load product details.'), {
         cause: error,
       })
     }
@@ -156,7 +141,7 @@ export const productService = {
       const response = await api.post('/product/add', productData)
       return response.data
     } catch (error) {
-      throw new Error(getErrorMessage(error, 'Failed to add product. Please try again.'), {
+      throw new Error(getNormalizedErrorMessage(error, 'Unable to add product. Please try again.'), {
         cause: error,
       })
     }
@@ -167,7 +152,7 @@ export const productService = {
       const response = await api.put(`/product/upsert/${productId}`, productData)
       return response.data
     } catch (error) {
-      throw new Error(getErrorMessage(error, 'Failed to update product. Please try again.'), {
+      throw new Error(getNormalizedErrorMessage(error, 'Unable to update product. Please try again.'), {
         cause: error,
       })
     }
@@ -178,7 +163,7 @@ export const productService = {
       const response = await api.delete(`/product/${id}`)
       return response.data
     } catch (error) {
-      throw new Error(getErrorMessage(error, 'Failed to delete product. Please try again.'), {
+      throw new Error(getNormalizedErrorMessage(error, 'Unable to delete product. Please try again.'), {
         cause: error,
       })
     }
@@ -191,7 +176,7 @@ export const productService = {
       })
       return extractResponseData(response)
     } catch (error) {
-      throw new Error(getErrorMessage(error, 'Failed to search products'), {
+      throw new Error(getNormalizedErrorMessage(error, 'Unable to search products.'), {
         cause: error,
       })
     }
@@ -204,7 +189,7 @@ export const productService = {
       })
       return extractResponseData(response)
     } catch (error) {
-      throw new Error(getErrorMessage(error, 'Failed to fetch low stock products'), {
+      throw new Error(getNormalizedErrorMessage(error, 'Unable to load low-stock products.'), {
         cause: error,
       })
     }
@@ -217,7 +202,7 @@ export const productService = {
       })
       return extractResponseData(response)
     } catch (error) {
-      throw new Error(getErrorMessage(error, 'Failed to fetch products by category'), {
+      throw new Error(getNormalizedErrorMessage(error, 'Unable to load products by category.'), {
         cause: error,
       })
     }

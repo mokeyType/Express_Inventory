@@ -1,204 +1,253 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useAuth } from '../../context/useAuth'
+import { Loader2 } from 'lucide-react'
+import { useAuth } from '@/context/useAuth'
+import { Button, Input, Label } from '@/components/ui'
+import { AuthHeader } from './AuthHeader'
+import { GoogleAuthButton } from './GoogleAuthButton'
+import { AuthDivider } from './AuthDivider'
+import { PasswordInput } from './PasswordInput'
+import { AuthError } from './AuthError'
+import { getAuthErrorMessage } from './authUtils'
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+function validateRegistration(formData) {
+  const errors = {}
+  const name = formData.name.trim()
+  const email = formData.email.trim()
+
+  if (!name) {
+    errors.name = 'Full name is required.'
+  } else if (name.length > 100) {
+    errors.name = 'Name must be 100 characters or less.'
+  }
+
+  if (!email) {
+    errors.email = 'Email address is required.'
+  } else if (!EMAIL_PATTERN.test(email)) {
+    errors.email = 'Enter a valid email address.'
+  }
+
+  // Never trim or modify passwords; matches backend @Size(min = 8, max = 72)
+  if (!formData.password) {
+    errors.password = 'Password is required.'
+  } else if (formData.password.length < 8 || formData.password.length > 72) {
+    errors.password = 'Password must be between 8 and 72 characters.'
+  }
+
+  if (!formData.confirmPassword) {
+    errors.confirmPassword = 'Please confirm your password.'
+  } else if (formData.password !== formData.confirmPassword) {
+    errors.confirmPassword = 'Passwords do not match.'
+  }
+
+  return errors
+}
 
 function RegisterForm() {
   const navigate = useNavigate()
   const { register } = useAuth()
+
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     password: '',
     confirmPassword: '',
   })
-  const [message, setMessage] = useState('')
+  const [touched, setTouched] = useState({})
+  const [submitted, setSubmitted] = useState(false)
+  const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [visiblePasswords, setVisiblePasswords] = useState({
-    password: false,
-    confirmPassword: false,
-  })
+  const submittingRef = useRef(false)
 
-  const togglePasswordVisibility = (fieldName) => {
-    setVisiblePasswords((currentValues) => ({
-      ...currentValues,
-      [fieldName]: !currentValues[fieldName],
-    }))
-  }
+  const validationErrors = validateRegistration(formData)
+  const getFieldError = (field) =>
+    submitted || touched[field] ? validationErrors[field] : ''
 
   const handleChange = (event) => {
     const { name, value } = event.target
-    setFormData((currentData) => ({ ...currentData, [name]: value }))
+    setFormData((current) => ({ ...current, [name]: value }))
+    if (formError) setFormError('')
+  }
+
+  const handleBlur = (event) => {
+    const { name } = event.target
+    setTouched((current) => ({ ...current, [name]: true }))
   }
 
   const handleSubmit = async (event) => {
     event.preventDefault()
-    setMessage('')
+    if (submittingRef.current) return
 
-    const validationMessage = validateForm(formData)
-    if (validationMessage) {
-      setMessage(validationMessage)
+    setSubmitted(true)
+    setFormError('')
+
+    if (Object.keys(validationErrors).length > 0) {
       return
     }
 
+    submittingRef.current = true
+    setSubmitting(true)
     try {
-      setSubmitting(true)
-      await register(formData)
+      // Only send fields expected by backend RegisterRequest (confirmPassword stays client-side)
+      await register({
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        password: formData.password,
+      })
       navigate('/dashboard', { replace: true })
     } catch (error) {
-      setMessage(getRegisterError(error))
+      setFormError(
+        getAuthErrorMessage(
+          error,
+          'Unable to create your account. Please check your details and try again.',
+        ),
+      )
     } finally {
+      submittingRef.current = false
       setSubmitting(false)
     }
   }
 
+  const nameError = getFieldError('name')
+  const emailError = getFieldError('email')
+  const passwordError = getFieldError('password')
+  const confirmError = getFieldError('confirmPassword')
+
   return (
-    <div className="login-card">
-      <div className="login-card-header">
-        <span className="login-eyebrow">Create workspace</span>
-        <h2>Create your account</h2>
-        <p>Start managing products, sales, and analytics in your own tenant workspace.</p>
-      </div>
+    <div className="flex flex-col gap-6">
+      <AuthHeader
+        title="Create your account"
+        description="Start managing your products and sales with ExpressInventory."
+      />
 
-      {message && <div className="login-message">{message}</div>}
+      <GoogleAuthButton label="Continue with Google" disabled={submitting} />
 
-      <form className="login-form" onSubmit={handleSubmit}>
-        <div className="login-field">
-          <label htmlFor="name">Name</label>
-          <input
-            id="name"
+      <AuthDivider text="or continue with email" />
+
+      <form className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
+        <AuthError message={formError} />
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="register-name" required>
+            Full name
+          </Label>
+          <Input
+            id="register-name"
             name="name"
             type="text"
             value={formData.name}
             onChange={handleChange}
-            placeholder="Your name"
+            onBlur={handleBlur}
+            placeholder="Your full name"
             autoComplete="name"
+            maxLength={100}
+            disabled={submitting}
+            aria-invalid={Boolean(nameError)}
+            aria-describedby={nameError ? 'register-name-error' : undefined}
+            className="h-11"
           />
+          {nameError && (
+            <span id="register-name-error" className="text-[12px] text-error">
+              {nameError}
+            </span>
+          )}
         </div>
 
-        <div className="login-field">
-          <label htmlFor="email">Email</label>
-          <input
-            id="email"
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="register-email" required>
+            Email address
+          </Label>
+          <Input
+            id="register-email"
             name="email"
             type="email"
             value={formData.email}
             onChange={handleChange}
-            placeholder="you@business.com"
+            onBlur={handleBlur}
+            placeholder="you@example.com"
             autoComplete="email"
+            disabled={submitting}
+            aria-invalid={Boolean(emailError)}
+            aria-describedby={emailError ? 'register-email-error' : undefined}
+            className="h-11"
           />
+          {emailError && (
+            <span id="register-email-error" className="text-[12px] text-error">
+              {emailError}
+            </span>
+          )}
         </div>
 
-        <div className="login-field">
-          <label htmlFor="password">Password</label>
-          <div className="password-input">
-            <input
-              id="password"
-              name="password"
-              type={visiblePasswords.password ? 'text' : 'password'}
-              value={formData.password}
-              onChange={handleChange}
-              placeholder="Minimum 8 characters"
-              autoComplete="new-password"
-            />
-            <button
-              type="button"
-              className="password-toggle"
-              onClick={() => togglePasswordVisibility('password')}
-              aria-label={visiblePasswords.password ? 'Hide password' : 'Show password'}
-            >
-              <EyeIcon visible={visiblePasswords.password} />
-            </button>
-          </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="register-password" required>
+            Password
+          </Label>
+          <PasswordInput
+            id="register-password"
+            name="password"
+            value={formData.password}
+            onChange={handleChange}
+            onBlur={handleBlur}
+            placeholder="Create a password"
+            autoComplete="new-password"
+            disabled={submitting}
+            error={passwordError}
+          />
+          {passwordError ? (
+            <span id="register-password-error" className="text-[12px] text-error">
+              {passwordError}
+            </span>
+          ) : (
+            <span className="text-[12px] text-muted-foreground">
+              Use 8 to 72 characters.
+            </span>
+          )}
         </div>
 
-        <div className="login-field">
-          <label htmlFor="confirmPassword">Confirm password</label>
-          <div className="password-input">
-            <input
-              id="confirmPassword"
-              name="confirmPassword"
-              type={visiblePasswords.confirmPassword ? 'text' : 'password'}
-              value={formData.confirmPassword}
-              onChange={handleChange}
-              placeholder="Repeat password"
-              autoComplete="new-password"
-            />
-            <button
-              type="button"
-              className="password-toggle"
-              onClick={() => togglePasswordVisibility('confirmPassword')}
-              aria-label={visiblePasswords.confirmPassword ? 'Hide password' : 'Show password'}
-            >
-              <EyeIcon visible={visiblePasswords.confirmPassword} />
-            </button>
-          </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="register-confirm-password" required>
+            Confirm password
+          </Label>
+          <PasswordInput
+            id="register-confirm-password"
+            name="confirmPassword"
+            value={formData.confirmPassword}
+            onChange={handleChange}
+            onBlur={handleBlur}
+            placeholder="Re-enter your password"
+            autoComplete="new-password"
+            disabled={submitting}
+            error={confirmError}
+          />
+          {confirmError && (
+            <span id="register-confirm-password-error" className="text-[12px] text-error">
+              {confirmError}
+            </span>
+          )}
         </div>
 
-        <button type="submit" className="login-submit" disabled={submitting}>
-          {submitting ? 'Creating account...' : 'Create Account'}
-        </button>
+        <Button
+          type="submit"
+          disabled={submitting}
+          className="mt-1 h-11 w-full text-[14px] font-medium"
+        >
+          {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+          <span>{submitting ? 'Creating account…' : 'Create account'}</span>
+        </Button>
       </form>
 
-      <p className="auth-switch">
-        Already have an account? <Link to="/login">Sign in</Link>
+      <p className="text-center text-[13px] text-muted-foreground">
+        Already have an account?{' '}
+        <Link
+          to="/login"
+          className="rounded-sm font-medium text-primary ei-transition hover:text-primary-hover ei-focus-ring"
+        >
+          Sign in
+        </Link>
       </p>
     </div>
-  )
-}
-
-function EyeIcon({ visible }) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      {visible ? (
-        <>
-          <path d="M3 3l18 18" />
-          <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
-          <path d="M9.9 5.2A9.5 9.5 0 0 1 12 5c5 0 8.5 4.1 10 7a16 16 0 0 1-3.1 4" />
-          <path d="M6.6 6.7A16.8 16.8 0 0 0 2 12c1.5 2.9 5 7 10 7 1.4 0 2.6-.3 3.8-.8" />
-        </>
-      ) : (
-        <>
-          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
-          <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />
-        </>
-      )}
-    </svg>
-  )
-}
-
-function validateForm(formData) {
-  if (!formData.name.trim()) {
-    return 'Name is required.'
-  }
-
-  if (formData.name.trim().length > 100) {
-    return 'Name must be 100 characters or less.'
-  }
-
-  if (!formData.email.trim()) {
-    return 'Email is required.'
-  }
-
-  if (!formData.password) {
-    return 'Password is required.'
-  }
-
-  if (formData.password.length < 8 || formData.password.length > 72) {
-    return 'Password must be between 8 and 72 characters.'
-  }
-
-  if (formData.password !== formData.confirmPassword) {
-    return 'Passwords do not match.'
-  }
-
-  return ''
-}
-
-function getRegisterError(error) {
-  return (
-    error?.response?.data?.message ||
-    error?.response?.data?.error ||
-    'Registration failed. Please check your details and try again.'
   )
 }
 

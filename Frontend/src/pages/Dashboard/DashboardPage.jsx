@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { LOW_STOCK_THRESHOLD, productService } from '@/services/productService'
 import { isAbortError, salesService } from '@/services/salesService'
+import { useDelayedFlag } from '@/lib/useDelayedFlag'
 import DashboardHeader from '@/components/dashboard/DashboardHeader'
 import DashboardCards from '@/components/dashboard/DashboardCards'
 import RevenueChart from '@/components/dashboard/RevenueChart'
@@ -433,6 +434,8 @@ function DashboardPage() {
     setCustomHistoryError('')
   }
 
+  const isSlowLoad = useDelayedFlag(salesLoading || inventoryLoading, 4500)
+
   return (
     <div className="flex flex-col gap-5">
       <DashboardHeader
@@ -443,6 +446,16 @@ function DashboardPage() {
         onPresetChange={handlePresetChange}
         onCustomDateChange={handleCustomDateChange}
       />
+
+      {isSlowLoad && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-md border border-border bg-surface-subtle px-4 py-2 text-[13px] text-muted-foreground"
+        >
+          The server is taking longer than usual to respond.
+        </div>
+      )}
 
       <DashboardCards
         metrics={overviewMetrics}
