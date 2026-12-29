@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Store } from 'lucide-react'
+import { Reveal } from './motion'
 
 /**
  * Minimal public footer listing only working routes and the project repository.
@@ -9,7 +10,11 @@ function PublicFooter() {
 
   return (
     <footer className="bg-surface">
-      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-12 sm:px-6 lg:px-8">
+      <Reveal
+        direction="none"
+        duration={450}
+        className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-12 sm:px-6 lg:px-8"
+      >
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-start">
           <div className="flex max-w-xs flex-col gap-2">
             <Link
@@ -67,7 +72,7 @@ function PublicFooter() {
         <div className="border-t border-border pt-6 text-[12px] text-muted-foreground">
           © {year} ExpressInventory. All rights reserved.
         </div>
-      </div>
+      </Reveal>
     </footer>
   )
 }

@@ -1,13 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { Menu, Store, X } from 'lucide-react'
 import { useAuth } from '@/context/useAuth'
 import { Button } from '@/components/ui'
+import { cn } from '@/lib/utils'
 
 const navLinks = [
-  { label: 'Features', href: '#features' },
-  { label: 'About', href: '#about' },
+  { label: 'Features', href: '#features', sectionId: 'features' },
+  { label: 'About', href: '#about', sectionId: 'about' },
 ]
 
 /**
@@ -16,11 +17,58 @@ const navLinks = [
 function PublicNavbar() {
   const { isAuthenticated } = useAuth()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
+  const [activeSection, setActiveSection] = useState('')
 
   const closeMobile = () => setMobileOpen(false)
 
+  useEffect(() => {
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 12)
+    }
+
+    handleScroll()
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [])
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return undefined
+
+    const sections = navLinks
+      .map((item) => document.getElementById(item.sectionId))
+      .filter(Boolean)
+
+    if (sections.length === 0) return undefined
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)
+
+        if (visible.length > 0) {
+          setActiveSection(visible[0].target.id)
+        } else if (window.scrollY < 160) {
+          setActiveSection('')
+        }
+      },
+      { rootMargin: '-35% 0px -50% 0px', threshold: [0.1, 0.35, 0.6] },
+    )
+
+    sections.forEach((section) => observer.observe(section))
+    return () => observer.disconnect()
+  }, [])
+
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-surface">
+    <header
+      className={cn(
+        'sticky top-0 z-40 border-b ei-transition',
+        scrolled
+          ? 'border-border bg-surface/92 shadow-[0_1px_2px_rgba(24,34,48,0.04)] backdrop-blur-md'
+          : 'border-border/70 bg-surface',
+      )}
+    >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <Link
           to="/"
@@ -42,7 +90,11 @@ function PublicNavbar() {
               <a
                 key={item.href}
                 href={item.href}
-                className="rounded-sm text-[14px] font-medium text-muted-foreground ei-transition hover:text-foreground ei-focus-ring"
+                data-active={activeSection === item.sectionId ? 'true' : 'false'}
+                className={cn(
+                  'ei-nav-link rounded-sm text-[14px] font-medium ei-transition hover:text-foreground ei-focus-ring',
+                  activeSection === item.sectionId ? 'text-foreground' : 'text-muted-foreground',
+                )}
               >
                 {item.label}
               </a>
@@ -82,10 +134,10 @@ function PublicNavbar() {
       {/* Accessible mobile menu drawer */}
       <DialogPrimitive.Root open={mobileOpen} onOpenChange={setMobileOpen}>
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-overlay md:hidden" />
+          <DialogPrimitive.Overlay className="ei-mobile-overlay fixed inset-0 z-50 bg-overlay md:hidden" />
           <DialogPrimitive.Content
             aria-describedby={undefined}
-            className="fixed inset-x-0 top-0 z-50 border-b border-border bg-surface p-4 shadow-dialog focus:outline-none md:hidden"
+            className="ei-mobile-sheet fixed inset-x-0 top-0 z-50 border-b border-border bg-surface p-4 shadow-dialog focus:outline-none md:hidden"
           >
             <div className="flex items-center justify-between border-b border-border pb-3">
               <DialogPrimitive.Title className="flex items-center gap-2.5 text-[15px] font-semibold text-foreground">

@@ -11,6 +11,7 @@ import {
   PublicFooter,
   PublicNavbar,
 } from '@/components/landing'
+import '@/components/landing/motion/landing-motion.css'
 
 /**
  * Public light-mode SaaS landing page for ExpressInventory.

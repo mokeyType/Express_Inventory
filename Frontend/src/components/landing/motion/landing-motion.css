@@ -1,0 +1,346 @@
+/* ExpressInventory Public Landing Page Motion Styles
+ * Strictly scoped to the Landing page — never imported by authenticated or auth routes.
+ */
+
+/* --- Hero coordinated entrance (CSS-only, GPU-composited transform + opacity) --- */
+@keyframes ei-landing-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--hero-offset, 16px), 0) scale(var(--hero-scale-start, 1));
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.ei-hero-enter {
+  animation: ei-landing-rise var(--hero-duration, 520ms) cubic-bezier(0.16, 1, 0.3, 1)
+    var(--hero-delay, 0ms) both;
+}
+
+@media (max-width: 639px) {
+  .ei-hero-enter {
+    --hero-offset: 10px;
+    --hero-scale-start: 1;
+    animation-duration: 420ms;
+  }
+}
+
+/* --- Scroll-triggered one-shot reveals --- */
+.ei-reveal {
+  opacity: 1;
+  transform: none;
+  transition-property: opacity, transform;
+  transition-duration: var(--reveal-duration, 520ms);
+  transition-delay: var(--reveal-delay, 0ms);
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ei-reveal[data-reveal-state='hidden'] {
+  opacity: 0;
+  transform: var(--reveal-from, translate3d(0, 18px, 0));
+}
+
+.ei-reveal[data-reveal-dir='none'][data-reveal-state='hidden'] {
+  transform: none;
+}
+
+.ei-reveal[data-reveal-dir='up'][data-reveal-state='hidden'] {
+  transform: translate3d(0, 18px, 0);
+}
+
+.ei-reveal[data-reveal-dir='left'][data-reveal-state='hidden'] {
+  transform: translate3d(-18px, 0, 0);
+}
+
+.ei-reveal[data-reveal-dir='right'][data-reveal-state='hidden'] {
+  transform: translate3d(18px, 0, 0);
+}
+
+/* On mobile, convert horizontal offsets into shorter vertical lifts to prevent overflow */
+@media (max-width: 1023px) {
+  .ei-reveal[data-reveal-dir='up'][data-reveal-state='hidden'],
+  .ei-reveal[data-reveal-dir='left'][data-reveal-state='hidden'],
+  .ei-reveal[data-reveal-dir='right'][data-reveal-state='hidden'] {
+    transform: translate3d(0, 12px, 0);
+  }
+}
+
+/* --- Restrained ambient grid & radial glow backgrounds (static, zero continuous animation) --- */
+.ei-landing-grid {
+  background-image:
+    linear-gradient(to right, rgba(24, 34, 48, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(24, 34, 48, 0.045) 1px, transparent 1px);
+  background-size: 44px 44px;
+  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 35%, #000 15%, transparent 78%);
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 35%, #000 15%, transparent 78%);
+}
+
+.ei-landing-glow-hero {
+  background: radial-gradient(
+    ellipse 62% 52% at 50% 58%,
+    rgba(23, 107, 77, 0.13) 0%,
+    rgba(23, 107, 77, 0.05) 45%,
+    transparent 76%
+  );
+}
+
+.ei-landing-glow-cta {
+  background: radial-gradient(
+    ellipse 58% 68% at 50% 50%,
+    rgba(23, 107, 77, 0.1) 0%,
+    rgba(23, 107, 77, 0.03) 50%,
+    transparent 78%
+  );
+}
+
+.ei-landing-grid-cta {
+  background-image:
+    linear-gradient(to right, rgba(24, 34, 48, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(24, 34, 48, 0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 70% at 50% 50%, #000 10%, transparent 75%);
+  mask-image: radial-gradient(ellipse 70% 70% at 50% 50%, #000 10%, transparent 75%);
+}
+
+.dark .ei-landing-grid {
+  background-image:
+    linear-gradient(to right, rgba(232, 238, 245, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(232, 238, 245, 0.05) 1px, transparent 1px);
+}
+
+.dark .ei-landing-grid-cta {
+  background-image:
+    linear-gradient(to right, rgba(232, 238, 245, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(232, 238, 245, 0.045) 1px, transparent 1px);
+}
+
+.dark .ei-landing-glow-hero {
+  background: radial-gradient(
+    ellipse 62% 52% at 50% 58%,
+    rgba(47, 163, 120, 0.16) 0%,
+    rgba(47, 163, 120, 0.06) 45%,
+    transparent 76%
+  );
+}
+
+.dark .ei-landing-glow-cta {
+  background: radial-gradient(
+    ellipse 58% 68% at 50% 50%,
+    rgba(47, 163, 120, 0.13) 0%,
+    rgba(47, 163, 120, 0.04) 50%,
+    transparent 78%
+  );
+}
+
+/* --- Subtle desktop-only interactive preview tilt --- */
+.ei-preview-stage {
+  perspective: 1200px;
+}
+
+.ei-preview-tilt {
+  position: relative;
+  transform: perspective(1200px) rotateX(0deg) rotateY(0deg) translateZ(0);
+  transform-style: preserve-3d;
+  transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+  border-radius: var(--radius-md);
+}
+
+.ei-preview-tilt[data-tilting='true'] {
+  transition: transform 140ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.ei-preview-sheen {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-md);
+  opacity: 0;
+  background: radial-gradient(
+    420px circle at var(--tilt-gx, 50%) var(--tilt-gy, 20%),
+    rgba(23, 107, 77, 0.09),
+    transparent 65%
+  );
+  transition: opacity 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ei-preview-tilt[data-tilting='true'] .ei-preview-sheen {
+  opacity: 1;
+}
+
+/* --- CTA button arrow nudge --- */
+.ei-cta-arrow {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.group:hover .ei-cta-arrow,
+.group:focus-visible .ei-cta-arrow {
+  transform: translate3d(3px, 0, 0);
+}
+
+/* --- Restrained feature card hover polish --- */
+.ei-feature-card {
+  transition:
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ei-feature-card:hover {
+    transform: translate3d(0, -3px, 0);
+    background-color: var(--color-surface);
+    border-color: var(--color-border);
+    box-shadow: var(--shadow-popover);
+  }
+
+  .ei-feature-card:hover .ei-feature-icon {
+    transform: translate3d(0, -1px, 0) scale(1.06);
+  }
+}
+
+.ei-feature-icon {
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* --- How it works step top-line reveal --- */
+.ei-step-line {
+  position: relative;
+}
+
+.ei-step-line::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -1px;
+  height: 2px;
+  background-color: var(--color-primary);
+  opacity: 0.35;
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 560ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms);
+}
+
+.ei-step-line[data-reveal-state='visible']::before {
+  transform: scaleX(1);
+}
+
+/* --- Public navbar active underline & mobile sheet motion --- */
+.ei-nav-link {
+  position: relative;
+}
+
+.ei-nav-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  height: 1.5px;
+  background-color: var(--color-primary);
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ei-nav-link[data-active='true']::after {
+  transform: scaleX(1);
+}
+
+@keyframes ei-sheet-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ei-sheet-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ei-sheet-slide-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ei-sheet-slide-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0);
+  }
+}
+
+.ei-mobile-overlay[data-state='open'] {
+  animation: ei-sheet-fade-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ei-mobile-overlay[data-state='closed'] {
+  animation: ei-sheet-fade-out 140ms ease-in both;
+}
+
+.ei-mobile-sheet[data-state='open'] {
+  animation: ei-sheet-slide-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ei-mobile-sheet[data-state='closed'] {
+  animation: ei-sheet-slide-out 150ms ease-in both;
+}
+
+/* --- Mandatory reduced-motion overrides for landing page --- */
+@media (prefers-reduced-motion: reduce) {
+  .ei-hero-enter {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .ei-reveal,
+  .ei-reveal[data-reveal-state='hidden'] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .ei-preview-tilt,
+  .ei-preview-tilt[data-tilting='true'] {
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .ei-preview-sheen {
+    display: none !important;
+  }
+
+  .ei-feature-card,
+  .ei-feature-icon,
+  .ei-cta-arrow,
+  .ei-nav-link::after {
+    transition: none !important;
+    transform: none !important;
+  }
+
+  .ei-step-line::before {
+    transition: none !important;
+    transform: scaleX(1) !important;
+  }
+}

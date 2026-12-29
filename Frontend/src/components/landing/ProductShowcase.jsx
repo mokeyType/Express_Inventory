@@ -1,4 +1,4 @@
-import { ProductPreview } from './ProductPreview'
+import { InteractiveProductPreview, Reveal } from './motion'
 import { cn } from '@/lib/utils'
 
 const showcaseItems = [
@@ -38,7 +38,7 @@ function ProductShowcase() {
   return (
     <section
       aria-label="Product showcase"
-      className="border-b border-border bg-surface py-16 sm:py-20 lg:py-24"
+      className="overflow-x-clip border-b border-border bg-surface py-16 sm:py-20 lg:py-24"
     >
       <div className="mx-auto flex max-w-6xl flex-col gap-16 px-4 sm:px-6 lg:gap-24 lg:px-8">
         {showcaseItems.map((item, index) => {
@@ -49,7 +49,9 @@ function ProductShowcase() {
               key={item.title}
               className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-12"
             >
-              <div
+              <Reveal
+                direction={reverse ? 'right' : 'left'}
+                duration={540}
                 className={cn(
                   'flex flex-col gap-3 lg:col-span-5',
                   reverse && 'lg:order-2',
@@ -61,16 +63,21 @@ function ProductShowcase() {
                 <p className="text-[15px] leading-[1.65] text-muted-foreground">
                   {item.description}
                 </p>
-              </div>
+              </Reveal>
 
-              <div className={cn('lg:col-span-7', reverse && 'lg:order-1')}>
-                <ProductPreview
+              <Reveal
+                direction={reverse ? 'left' : 'right'}
+                delay={90}
+                duration={600}
+                className={cn('lg:col-span-7', reverse && 'lg:order-1')}
+              >
+                <InteractiveProductPreview
                   src={item.src}
                   alt={item.alt}
                   caption={item.caption}
                   featureLabel={item.featureLabel}
                 />
-              </div>
+              </Reveal>
             </div>
           )
         })}
