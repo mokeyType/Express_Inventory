@@ -1,199 +1,577 @@
-import { useEffect, useMemo, useState } from 'react'
-import SaleForm from '../../components/sales/SaleForm'
-import ProductSelectionTable from '../../components/sales/ProductSelectionTable'
-import SelectedProducts from '../../components/sales/SelectedProducts'
-import SalesSummary from '../../components/sales/SalesSummary'
-import { productService } from '../../services/productService'
-import { salesService } from '../../services/salesService'
-import './SalesPage.css'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import * as DialogPrimitive from '@radix-ui/react-dialog'
+import { Calendar, Clock, ShoppingCart, X } from 'lucide-react'
+import { Button, Input } from '@/components/ui'
+import { formatCurrency } from '@/lib/formatters'
+import { isAbortError, productService } from '@/services/productService'
+import { salesService } from '@/services/salesService'
+import { cn } from '@/lib/utils'
+import ProductCatalog from '@/components/sales/ProductCatalog'
+import CurrentSalePanel from '@/components/sales/CurrentSalePanel'
+import ClearSaleDialog from '@/components/sales/ClearSaleDialog'
+import SaleSuccessDialog from '@/components/sales/SaleSuccessDialog'
+import {
+  calculateSaleSummary,
+  getLocalDateString,
+  getLocalTimeInputString,
+  toApiTimeString,
+} from '@/components/sales/posUtils'
+
+const CATALOG_PAGE_SIZE = 10
+const SEARCH_DEBOUNCE_MS = 350
 
 function SalesPage() {
-  const [products, setProducts] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-  const [saleDate, setSaleDate] = useState(getToday())
+  // Sale date/time (local defaults, preserved for recording earlier sales)
+  const todayLocal = getLocalDateString()
+  const [saleDate, setSaleDate] = useState(todayLocal)
+  const [saleTime, setSaleTime] = useState(() => getLocalTimeInputString())
+  const [timeManuallyEdited, setTimeManuallyEdited] = useState(false)
+
+  // Server-side catalog state
+  const [searchInput, setSearchInput] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [category, setCategory] = useState('')
+  const [knownCategories, setKnownCategories] = useState([])
+  const [page, setPage] = useState(0)
+  const [catalogRefreshKey, setCatalogRefreshKey] = useState(0)
+  const [catalogPage, setCatalogPage] = useState({
+    content: [],
+    totalElements: 0,
+    totalPages: 1,
+    number: 0,
+    size: CATALOG_PAGE_SIZE,
+  })
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false)
+  const [isLoadingCatalog, setIsLoadingCatalog] = useState(true)
+  const [catalogError, setCatalogError] = useState('')
+
+  // Single source of truth for current sale cart (in-memory only, scoped to session)
   const [selectedProducts, setSelectedProducts] = useState([])
-  const [message, setMessage] = useState('')
-  const [isCreatingSale, setIsCreatingSale] = useState(false)
-  const [productTableKey, setProductTableKey] = useState(0)
+  const [submitError, setSubmitError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [clearDialogOpen, setClearDialogOpen] = useState(false)
+  const [mobileCartOpen, setMobileCartOpen] = useState(false)
+  const [completedSale, setCompletedSale] = useState(null)
 
+  // Synchronous guards against stale catalog responses and duplicate sale submissions
+  const catalogRequestIdRef = useRef(0)
+  const submittingRef = useRef(false)
+
+  // Debounce product name search
   useEffect(() => {
-    if (message !== 'Sale created successfully.') {
-      return undefined
+    const timer = window.setTimeout(() => {
+      const next = searchInput.trim()
+      setDebouncedSearch((current) => {
+        if (current !== next) {
+          setPage(0)
+        }
+        return next
+      })
+    }, SEARCH_DEBOUNCE_MS)
+
+    return () => window.clearTimeout(timer)
+  }, [searchInput])
+
+  // Warn before accidentally closing/reloading tab with items in the cart
+  useEffect(() => {
+    if (selectedProducts.length === 0) return undefined
+    const handleBeforeUnload = (event) => {
+      event.preventDefault()
+      event.returnValue = ''
     }
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
+  }, [selectedProducts.length])
 
-    const timer = setTimeout(() => {
-      setMessage('')
-    }, 3500)
-
-    return () => clearTimeout(timer)
-  }, [message])
-
+  // Fetch server-side product catalog page
   useEffect(() => {
-    const fetchProducts = async () => {
+    const controller = new AbortController()
+    const requestId = ++catalogRequestIdRef.current
+    const params = { page, size: CATALOG_PAGE_SIZE, sortBy: 'name' }
+
+    async function loadCatalog() {
+      setIsLoadingCatalog(true)
+      setCatalogError('')
+
       try {
-        setLoading(true)
-        setError(null)
-        const data = await productService.getAllProducts()
-        setProducts(data)
-      } catch (err) {
-        setError(err.message)
+        let result
+        if (debouncedSearch) {
+          result = await productService.searchProductsPage(debouncedSearch, params, {
+            signal: controller.signal,
+          })
+        } else if (category) {
+          result = await productService.getProductsByCategoryPage(category, params, {
+            signal: controller.signal,
+          })
+        } else {
+          result = await productService.getProductsPage(params, { signal: controller.signal })
+        }
+
+        if (requestId !== catalogRequestIdRef.current) return
+
+        setCatalogPage(result)
+        setHasLoadedOnce(true)
+
+        if (result.content.length > 0) {
+          setKnownCategories((existing) => {
+            const nextSet = new Set(existing)
+            let changed = false
+            for (const item of result.content) {
+              if (item?.category && !nextSet.has(item.category)) {
+                nextSet.add(item.category)
+                changed = true
+              }
+            }
+            return changed ? [...nextSet].sort((a, b) => a.localeCompare(b)) : existing
+          })
+        }
+      } catch (error) {
+        if (isAbortError(error) || requestId !== catalogRequestIdRef.current) return
+        setCatalogError(error?.message || 'Unable to load products. Please try again.')
+        setHasLoadedOnce(true)
       } finally {
-        setLoading(false)
+        if (requestId === catalogRequestIdRef.current) {
+          setIsLoadingCatalog(false)
+        }
       }
     }
 
-    fetchProducts()
+    loadCatalog()
+    return () => controller.abort()
+  }, [debouncedSearch, category, page, catalogRefreshKey])
+
+  const refreshCatalog = useCallback(() => {
+    setCatalogRefreshKey((current) => current + 1)
   }, [])
 
-  const summary = useMemo(() => {
-    const totalItems = selectedProducts.length
-    const totalQuantity = selectedProducts.reduce((sum, item) => sum + item.quantity, 0)
-    const totalAmount = selectedProducts.reduce(
-      (sum, item) => sum + item.quantity * item.price,
-      0,
+  // Refresh stock for items currently inside the sale after a backend rejection
+  const refreshCartStock = useCallback(async (items) => {
+    if (items.length === 0) return
+
+    const results = await Promise.allSettled(
+      items.map((item) => productService.getProductById(item.productId)),
     )
 
-    return { totalItems, totalQuantity, totalAmount }
+    const latestById = new Map()
+    results.forEach((result) => {
+      if (result.status === 'fulfilled' && result.value?.productId != null) {
+        latestById.set(result.value.productId, result.value)
+      }
+    })
+
+    if (latestById.size === 0) return
+
+    setSelectedProducts((current) =>
+      current.map((item) => {
+        const fresh = latestById.get(item.productId)
+        if (!fresh) return item
+        return {
+          ...item,
+          stock: fresh.stock,
+          price: fresh.price,
+          name: fresh.name,
+        }
+      }),
+    )
+  }, [])
+
+  const summary = useMemo(() => calculateSaleSummary(selectedProducts), [selectedProducts])
+
+  const selectedQuantitiesById = useMemo(() => {
+    const map = {}
+    for (const item of selectedProducts) {
+      map[item.productId] = Number(item.quantity) || 0
+    }
+    return map
   }, [selectedProducts])
 
-  const handleAddProduct = (product, quantity) => {
-    setMessage('')
-    setSelectedProducts((currentItems) => {
-      const existingItem = currentItems.find((item) => item.productId === product.productId)
+  const hasInvalidCartItems = useMemo(
+    () =>
+      selectedProducts.some((item) => {
+        const qty = Number(item.quantity)
+        return (
+          item.quantity === '' ||
+          !Number.isInteger(qty) ||
+          qty < 1 ||
+          qty > Number(item.stock ?? 0)
+        )
+      }),
+    [selectedProducts],
+  )
 
-      if (!existingItem) {
-        return [...currentItems, { ...product, productId: product.productId, quantity }]
+  const canSubmit =
+    Boolean(saleDate) &&
+    selectedProducts.length > 0 &&
+    !hasInvalidCartItems &&
+    !isSubmitting
+
+  // Product & cart handlers
+  const handleSearchChange = (value) => {
+    setSearchInput(value)
+    if (value.trim() && category) {
+      setCategory('')
+    }
+  }
+
+  const handleClearSearch = () => {
+    setSearchInput('')
+    setDebouncedSearch('')
+    setPage(0)
+  }
+
+  const handleCategoryChange = (nextCategory) => {
+    setSearchInput('')
+    setDebouncedSearch('')
+    setCategory(nextCategory)
+    setPage(0)
+  }
+
+  const handleResetFilters = () => {
+    setSearchInput('')
+    setDebouncedSearch('')
+    setCategory('')
+    setPage(0)
+  }
+
+  const handleAddProduct = (product) => {
+    const availableStock = Number(product.stock ?? 0)
+    if (availableStock <= 0 || isSubmitting) return
+
+    setSubmitError('')
+    setSelectedProducts((current) => {
+      const existing = current.find((item) => item.productId === product.productId)
+      if (!existing) {
+        return [
+          ...current,
+          {
+            productId: product.productId,
+            name: product.name,
+            brand: product.brand,
+            category: product.category,
+            price: product.price,
+            stock: availableStock,
+            quantity: 1,
+          },
+        ]
       }
 
-      const nextQuantity = Math.min(existingItem.quantity + quantity, product.stock)
-      return currentItems.map((item) =>
-        item.productId === product.productId ? { ...item, quantity: nextQuantity } : item,
+      const currentQty = Number(existing.quantity) || 0
+      if (currentQty >= availableStock) {
+        return current
+      }
+
+      return current.map((item) =>
+        item.productId === product.productId
+          ? {
+              ...item,
+              stock: availableStock,
+              price: product.price,
+              quantity: Math.min(currentQty + 1, availableStock),
+            }
+          : item,
       )
     })
   }
 
-  const handleQuantityChange = (productId, quantity) => {
-    setMessage('')
-    setSelectedProducts((currentItems) =>
-      currentItems.map((item) =>
-        item.productId === productId
-          ? { ...item, quantity: Math.min(Math.max(quantity, 1), item.stock) }
-          : item,
-      ),
+  const handleQuantityChange = (productId, nextQuantity) => {
+    setSubmitError('')
+    setSelectedProducts((current) =>
+      current.map((item) => {
+        if (item.productId !== productId) return item
+        if (nextQuantity === '') {
+          return { ...item, quantity: '' }
+        }
+        return { ...item, quantity: nextQuantity }
+      }),
     )
   }
 
   const handleRemoveProduct = (productId) => {
-    setMessage('')
-    setSelectedProducts((currentItems) => currentItems.filter((item) => item.productId !== productId))
+    setSubmitError('')
+    setSelectedProducts((current) => current.filter((item) => item.productId !== productId))
   }
 
-  const handleCreateSale = async () => {
-    if (!saleDate) {
-      setMessage('Please select a sale date.')
+  const handleRequestClearSale = () => {
+    if (selectedProducts.length === 0 || isSubmitting) return
+    if (selectedProducts.length === 1) {
+      setSelectedProducts([])
+      setSubmitError('')
+      return
+    }
+    setClearDialogOpen(true)
+  }
+
+  const handleConfirmClearSale = () => {
+    setSelectedProducts([])
+    setSubmitError('')
+    setClearDialogOpen(false)
+  }
+
+  const handleCompleteSale = async () => {
+    if (submittingRef.current || !canSubmit) return
+
+    const currentMaxDate = getLocalDateString()
+    if (!saleDate || saleDate > currentMaxDate) {
+      setSubmitError('Please select today or an earlier sale date.')
       return
     }
 
-    if (selectedProducts.length === 0) {
-      setMessage('Add at least one product before creating a sale.')
-      return
-    }
-
-    const salePayload = {
+    const requestPayload = {
       saleDate,
-      saleTime: getCurrentTime(),
+      saleTime: timeManuallyEdited ? toApiTimeString(saleTime) : toApiTimeString(null),
       items: selectedProducts.map((item) => ({
         productId: item.productId,
-        quantity: item.quantity,
+        quantity: Number(item.quantity),
       })),
     }
 
+    const snapshotSummary = {
+      uniqueProducts: summary.uniqueProducts,
+      totalQuantity: summary.totalQuantity,
+      totalAmount: summary.totalAmount,
+      saleDate,
+      saleTime: requestPayload.saleTime,
+    }
+
+    submittingRef.current = true
+    setIsSubmitting(true)
+    setSubmitError('')
+
     try {
-      setIsCreatingSale(true)
-      await salesService.createSale(salePayload)
-      setMessage('Sale created successfully.')
+      const response = await salesService.createSale(requestPayload)
+
+      setCompletedSale({
+        saleId: response?.saleId ?? null,
+        totalAmount:
+          response?.totalAmount != null ? Number(response.totalAmount) : snapshotSummary.totalAmount,
+        uniqueProducts: response?.itemCount || snapshotSummary.uniqueProducts,
+        totalQuantity: snapshotSummary.totalQuantity,
+        saleDate: response?.saleDate || snapshotSummary.saleDate,
+        saleTime: response?.saleTime || snapshotSummary.saleTime,
+      })
+
       setSelectedProducts([])
-      const refreshedProducts = await productService.getAllProducts()
-      setProducts(refreshedProducts)
-      setSaleDate(getToday())
-      setProductTableKey((currentKey) => currentKey + 1)
-    } catch (err) {
-      setMessage(err.message)
+      setMobileCartOpen(false)
+      setSaleDate(getLocalDateString())
+      setSaleTime(getLocalTimeInputString())
+      setTimeManuallyEdited(false)
+      refreshCatalog()
+    } catch (error) {
+      const status = error?.cause?.response?.status
+      const message = error?.message || ''
+
+      if (!error?.cause?.response || status >= 500) {
+        // Uncertain outcome: never auto-retry to avoid duplicate sales
+        setSubmitError(
+          'Unable to confirm whether this sale was recorded. Please check Sales history before trying again.',
+        )
+      } else if (status === 400) {
+        setSubmitError(
+          message || 'Some products no longer have enough stock. Review quantities and try again.',
+        )
+        await refreshCartStock(selectedProducts)
+        refreshCatalog()
+      } else if (status === 404) {
+        setSubmitError(
+          message || 'One or more products are no longer available. Review your sale and try again.',
+        )
+        refreshCatalog()
+      } else {
+        setSubmitError(message || 'Unable to record this sale. Please try again.')
+      }
     } finally {
-      setIsCreatingSale(false)
+      submittingRef.current = false
+      setIsSubmitting(false)
     }
   }
 
+  const handleCreateAnother = () => {
+    setCompletedSale(null)
+  }
+
+  const hasActiveFilters = Boolean(searchInput.trim() || category)
+  const isFiltered = Boolean(debouncedSearch || category)
+  const showInitialSkeleton = isLoadingCatalog && !hasLoadedOnce
+  const isRefreshing = isLoadingCatalog && hasLoadedOnce
+
   return (
-    <section className="sales-page">
-      <div className="sales-hero">
-        <div>
-          <span className="sales-eyebrow">Sales Management</span>
-          <h1>Create sale</h1>
-          <p>
-            Build a tenant-ready sale by selecting products, adjusting quantities, and reviewing totals before sending it to billing.
+    <div className="flex flex-col gap-5 pb-24 lg:pb-0">
+      {/* Compact page header with sale date & time controls */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex flex-col gap-0.5">
+          <h1 className="ei-page-heading">New sale</h1>
+          <p className="text-[14px] text-muted-foreground">
+            Select products to create a sale.
           </p>
         </div>
-      </div>
 
-      {error && (
-        <div className="error-banner">
-          <strong>Error:</strong> {error}
-          <button type="button" onClick={() => setError(null)}>
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      {loading ? (
-        <div className="loading-state">
-          <div className="spinner"></div>
-          <p>Loading products...</p>
-        </div>
-      ) : (
-        <div className="sales-layout">
-          <div className="sales-main">
-            <SaleForm saleDate={saleDate} onSaleDateChange={setSaleDate} />
-
-            <ProductSelectionTable
-              key={productTableKey}
-              products={products}
-              onAddProduct={handleAddProduct}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex items-center">
+            <Calendar
+              className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground"
+              aria-hidden="true"
             />
-
-            <SelectedProducts
-              items={selectedProducts}
-              onQuantityChange={handleQuantityChange}
-              onRemoveProduct={handleRemoveProduct}
-              isCreatingSale={isCreatingSale}
+            <Input
+              id="saleDate"
+              type="date"
+              size="sm"
+              value={saleDate}
+              max={todayLocal}
+              disabled={isSubmitting}
+              onChange={(event) => setSaleDate(event.target.value)}
+              aria-label="Sale date"
+              className="w-[152px] pl-8 tabular-nums"
             />
+          </div>
 
-            <SalesSummary
-              saleDate={saleDate}
-              summary={summary}
-              message={message}
-              canCreate={selectedProducts.length > 0 && !isCreatingSale}
-              isCreating={isCreatingSale}
-              onCreateSale={handleCreateSale}
+          <div className="relative flex items-center">
+            <Clock
+              className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              id="saleTime"
+              type="time"
+              size="sm"
+              value={saleTime}
+              disabled={isSubmitting}
+              onChange={(event) => {
+                setSaleTime(event.target.value)
+                setTimeManuallyEdited(true)
+              }}
+              aria-label="Sale time"
+              className="w-[120px] pl-8 tabular-nums"
             />
           </div>
         </div>
-      )}
-    </section>
+      </div>
+
+      {/* Two-column desktop POS workspace */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)] lg:items-start">
+        <ProductCatalog
+          products={catalogPage.content}
+          page={page}
+          totalPages={catalogPage.totalPages}
+          totalElements={catalogPage.totalElements}
+          pageSize={CATALOG_PAGE_SIZE}
+          searchInput={searchInput}
+          category={category}
+          categories={knownCategories}
+          isFiltered={isFiltered}
+          hasActiveFilters={hasActiveFilters}
+          showInitialSkeleton={showInitialSkeleton}
+          isRefreshing={isRefreshing}
+          error={catalogError}
+          selectedQuantitiesById={selectedQuantitiesById}
+          disabled={isSubmitting}
+          onSearchChange={handleSearchChange}
+          onClearSearch={handleClearSearch}
+          onCategoryChange={handleCategoryChange}
+          onResetFilters={handleResetFilters}
+          onRetry={refreshCatalog}
+          onPageChange={setPage}
+          onAddProduct={handleAddProduct}
+        />
+
+        {/* Desktop sticky Current sale panel */}
+        <aside
+          aria-label="Current sale"
+          className="hidden overflow-hidden rounded-md border border-border bg-surface lg:sticky lg:top-[76px] lg:flex lg:max-h-[calc(100vh-100px)] lg:flex-col"
+        >
+          <CurrentSalePanel
+            items={selectedProducts}
+            summary={summary}
+            error={submitError}
+            canSubmit={canSubmit}
+            isSubmitting={isSubmitting}
+            onQuantityChange={handleQuantityChange}
+            onRemoveProduct={handleRemoveProduct}
+            onCompleteSale={handleCompleteSale}
+            onClearSale={handleRequestClearSale}
+          />
+        </aside>
+      </div>
+
+      {/* Mobile persistent bottom bar */}
+      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-border bg-surface px-4 py-3 lg:hidden">
+        <div className="flex min-w-0 flex-col leading-tight">
+          <span className="text-[12px] text-muted-foreground tabular-nums">
+            {summary.totalQuantity} {summary.totalQuantity === 1 ? 'item' : 'items'}
+          </span>
+          <span className="text-[18px] font-semibold text-foreground tabular-nums">
+            {formatCurrency(summary.totalAmount, { maximumFractionDigits: 2 })}
+          </span>
+        </div>
+
+        <Button onClick={() => setMobileCartOpen(true)} className="shrink-0">
+          <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+          <span>View sale</span>
+        </Button>
+      </div>
+
+      {/* Mobile Current sale drawer */}
+      <DialogPrimitive.Root open={mobileCartOpen} onOpenChange={setMobileCartOpen}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay
+            className={cn(
+              'fixed inset-0 z-50 bg-overlay lg:hidden',
+              'ei-transition data-[state=closed]:opacity-0 data-[state=open]:opacity-100',
+            )}
+          />
+          <DialogPrimitive.Content
+            aria-describedby={undefined}
+            className="fixed inset-x-0 bottom-0 z-50 flex h-[85vh] flex-col overflow-hidden rounded-t-md border-t border-border bg-surface text-foreground shadow-dialog focus:outline-none lg:hidden"
+          >
+            <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3.5">
+              <div className="flex items-baseline gap-2">
+                <DialogPrimitive.Title className="text-[16px] font-semibold text-foreground">
+                  Current sale
+                </DialogPrimitive.Title>
+                <span className="text-[12px] text-muted-foreground tabular-nums">
+                  {summary.totalQuantity} {summary.totalQuantity === 1 ? 'item' : 'items'}
+                </span>
+              </div>
+              <DialogPrimitive.Close
+                aria-label="Close current sale"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-sm text-muted-foreground ei-transition hover:bg-surface-subtle hover:text-foreground ei-focus-ring"
+              >
+                <X className="h-4 w-4" />
+              </DialogPrimitive.Close>
+            </div>
+
+            <div className="min-h-0 flex-1">
+              <CurrentSalePanel
+                items={selectedProducts}
+                summary={summary}
+                error={submitError}
+                canSubmit={canSubmit}
+                isSubmitting={isSubmitting}
+                showHeader={false}
+                onQuantityChange={handleQuantityChange}
+                onRemoveProduct={handleRemoveProduct}
+                onCompleteSale={handleCompleteSale}
+                onClearSale={handleRequestClearSale}
+              />
+            </div>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
+
+      {/* Clear multi-item sale confirmation */}
+      <ClearSaleDialog
+        open={clearDialogOpen}
+        itemCount={selectedProducts.length}
+        onCancel={() => setClearDialogOpen(false)}
+        onConfirm={handleConfirmClearSale}
+      />
+
+      {/* Post-sale success confirmation */}
+      <SaleSuccessDialog
+        sale={completedSale}
+        onCreateAnother={handleCreateAnother}
+      />
+    </div>
   )
-}
-
-function getToday() {
-  return new Date().toISOString().slice(0, 10)
-}
-
-function getCurrentTime() {
-  const now = new Date()
-  const hours = String(now.getHours()).padStart(2, '0')
-  const minutes = String(now.getMinutes()).padStart(2, '0')
-  const seconds = String(now.getSeconds()).padStart(2, '0')
-  return `${hours}:${minutes}:${seconds}`
 }
 
 export default SalesPage

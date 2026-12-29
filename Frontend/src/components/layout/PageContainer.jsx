@@ -2,7 +2,7 @@ import { useLocation } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 
 // Routes migrated to the Phase 1+ light-mode design system render directly on bg-canvas.
-const MIGRATED_ROUTES = new Set(['/products'])
+const MIGRATED_ROUTES = new Set(['/products', '/sales'])
 
 /**
  * Consistent responsive main content container used across all authenticated routes.
