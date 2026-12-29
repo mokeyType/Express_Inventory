@@ -143,7 +143,7 @@ body {
   font-size: 1.25rem;
 }
 
-button,
+:is(.ei-legacy-page-frame, .login-page, .landing-page, .home-page) button,
 :is(.hero-button, .primary-action, .secondary-action, .ghost-action, .danger-action,
   .danger-solid-action, .create-sale-button, .sale-primary-small, .sale-danger-small,
   .btn-primary, .btn-secondary, .btn-danger, .page-button, .page-number, .oauth-button, .login-submit) {

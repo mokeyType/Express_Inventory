@@ -34,7 +34,7 @@ function SalesTable({ sales, currentPage, totalPages, onPageChange, onLoadSaleDe
   }
 
   return (
-    <section className="dashboard-card sales-table-card">
+    <section id="sales-history" className="dashboard-card sales-table-card scroll-mt-20">
       <div className="dashboard-section-heading">
         <div>
           <span className="dashboard-section-kicker">Sales records</span>

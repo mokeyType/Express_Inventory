@@ -1,7 +1,6 @@
-import { Routes, Route, Navigate, Outlet } from 'react-router-dom'
-import Navbar from '../components/Navbar'
+import { Routes, Route, Navigate } from 'react-router-dom'
+import { AppLayout } from '../components/layout'
 import Landing from '../pages/Landing'
-import Home from '../pages/Home'
 import Dashboard from '../pages/Dashboard'
 import Products from '../pages/Products'
 import Sales from '../pages/Sales'
@@ -18,8 +17,8 @@ function AppRoutes() {
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route element={<ProtectedRoute />}>
-        <Route element={<AuthenticatedShell />}>
-          <Route path="/home" element={<Home />} />
+        <Route element={<AppLayout />}>
+          <Route path="/home" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/products" element={<Products />} />
           <Route path="/sales" element={<Sales />} />
@@ -29,17 +28,6 @@ function AppRoutes() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
-  )
-}
-
-function AuthenticatedShell() {
-  return (
-    <>
-      <Navbar />
-      <main className="page-content">
-        <Outlet />
-      </main>
-    </>
   )
 }
 

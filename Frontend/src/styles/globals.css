@@ -110,6 +110,37 @@
     transition-duration: var(--duration-fast);
     transition-timing-function: var(--ease-standard);
   }
+
+  /* Temporary readability wrapper for unmigrated dark-styled pages rendered inside
+   * the new light-mode AppLayout. Remove once all pages migrate in Phases 3+. */
+  .ei-legacy-page-frame {
+    background-color: #101010;
+    color: #f0f0f0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: var(--space-4);
+    color-scheme: dark;
+  }
+
+  .ei-legacy-page-frame > :first-child {
+    padding-bottom: 0;
+  }
+
+  .dark .ei-legacy-page-frame {
+    background-color: transparent;
+    border-color: transparent;
+    padding: 0;
+  }
+}
+
+@media (min-width: 768px) {
+  .ei-legacy-page-frame {
+    padding: var(--space-5);
+  }
+
+  .dark .ei-legacy-page-frame {
+    padding: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

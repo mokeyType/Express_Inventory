@@ -11,6 +11,20 @@
     />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ExpressInventory</title>
+    <script>
+      (function () {
+        try {
+          var saved = window.localStorage.getItem('ei-theme') || 'light';
+          var isDark =
+            saved === 'dark' ||
+            (saved === 'system' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.classList.toggle('dark', isDark);
+          document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

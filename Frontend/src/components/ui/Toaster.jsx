@@ -1,11 +1,15 @@
 import { Toaster as Sonner } from 'sonner'
+import { useTheme } from '@/context/useTheme'
 
 /**
  * Application toast container themed with ExpressInventory semantic tokens.
  */
 function Toaster(props) {
+  const { resolvedTheme } = useTheme()
+
   return (
     <Sonner
+      theme={resolvedTheme}
       position="bottom-right"
       closeButton
       toastOptions={{
