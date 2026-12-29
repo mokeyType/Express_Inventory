@@ -1,36 +1,70 @@
-function ProductCard({ product, onEdit, onDelete, isSavingProduct }) {
+import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import {
+  Badge,
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui'
+import { formatCurrency } from '@/lib/formatters'
+import { getStockStatus } from './stockStatus'
+
+/**
+ * Compact mobile product list item shown below the md breakpoint.
+ */
+function ProductCard({ product, onEdit, onDelete, disabled = false }) {
+  const status = getStockStatus(product.stock)
+
   return (
-    <article className="product-card">
-      <div>
-        <span className="product-id">#{product.productId}</span>
-        <h3>{product.name}</h3>
-        <p>{product.brand}</p>
+    <article className="flex items-start justify-between gap-3 border-t border-border px-4 py-3.5 first:border-t">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className="flex flex-col gap-0.5">
+          <h3 className="truncate text-[14px] font-medium text-foreground">{product.name}</h3>
+          <p className="truncate text-[12px] text-muted-foreground">
+            {product.brand} · {product.category}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <span className="text-[14px] font-semibold text-foreground tabular-nums">
+            {formatCurrency(product.price, { maximumFractionDigits: 2 })}
+          </span>
+          <span className="text-[12px] text-muted-foreground tabular-nums">
+            Qty: {product.stock}
+          </span>
+          <Badge variant={status.variant} dot>
+            {status.label}
+          </Badge>
+        </div>
       </div>
-      <div className="product-card-meta">
-        <span>{product.category}</span>
-        <strong>{formatCurrency(product.price)}</strong>
-        <span className={product.stock < 5 ? 'stock-pill low' : 'stock-pill'}>
-          Stock {product.stock}
-        </span>
-      </div>
-      <div className="table-actions">
-        <button type="button" className="ghost-action" onClick={() => onEdit(product)} disabled={isSavingProduct}>
-          Edit
-        </button>
-        <button type="button" className="danger-action" onClick={() => onDelete(product)} disabled={isSavingProduct}>
-          Delete
-        </button>
-      </div>
+
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            disabled={disabled}
+            aria-label={`Actions for ${product.name}`}
+          >
+            <MoreHorizontal className="h-4 w-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-36">
+          <DropdownMenuItem onSelect={() => onEdit(product)}>
+            <Pencil />
+            <span>Edit</span>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem destructive onSelect={() => onDelete(product)}>
+            <Trash2 />
+            <span>Delete</span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </article>
   )
-}
-
-function formatCurrency(value) {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 0,
-  }).format(value)
 }
 
 export default ProductCard

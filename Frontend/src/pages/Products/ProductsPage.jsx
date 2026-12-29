@@ -1,372 +1,496 @@
-import { useMemo, useState, useEffect } from 'react'
-import ProductFilters from '../../components/products/ProductFilters'
-import ProductForm from '../../components/products/ProductForm'
-import ProductTable from '../../components/products/ProductTable'
-import ProductCard from '../../components/products/ProductCard'
-import DeleteModal from '../../components/products/DeleteModal'
-import Pagination from '../../components/products/Pagination'
-import { productService } from '../../services/productService'
-import './ProductsPage.css'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Loader2, PackageOpen, Plus, SearchX } from 'lucide-react'
+import { toast } from 'sonner'
+import { Button, EmptyState, ErrorState } from '@/components/ui'
+import InventorySummary from '@/components/products/InventorySummary'
+import ProductFilters from '@/components/products/ProductFilters'
+import ProductTable from '@/components/products/ProductTable'
+import ProductCard from '@/components/products/ProductCard'
+import ProductsTableSkeleton from '@/components/products/ProductsTableSkeleton'
+import ProductForm from '@/components/products/ProductForm'
+import DeleteModal from '@/components/products/DeleteModal'
+import Pagination from '@/components/products/Pagination'
+import {
+  LOW_STOCK_THRESHOLD,
+  OUT_OF_STOCK_MIN,
+  isAbortError,
+  productService,
+} from '@/services/productService'
 
-const emptyFilters = {
-  lowStockOnly: false,
-  minimumStock: 5,
-  category: '',
-  productId: '',
-}
-
-const pageSize = 5
+const DEFAULT_PAGE_SIZE = 10
+const SEARCH_DEBOUNCE_MS = 350
 
 function ProductsPage() {
-  const [products, setProducts] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-  const [success, setSuccess] = useState(null)
-  const [searchTerm, setSearchTerm] = useState('')
-  const [filters, setFilters] = useState(emptyFilters)
-  const [currentPage, setCurrentPage] = useState(1)
-  const [isFormOpen, setIsFormOpen] = useState(false)
+  // Server-side query state
+  const [stockView, setStockView] = useState('all') // 'all' | 'low' | 'out'
+  const [searchInput, setSearchInput] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [category, setCategory] = useState('')
+  const [sortBy, setSortBy] = useState('productId')
+  const [page, setPage] = useState(0)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
+  const [refreshKey, setRefreshKey] = useState(0)
+
+  // Loaded product page & summary counts
+  const [pageData, setPageData] = useState({
+    content: [],
+    totalElements: 0,
+    totalPages: 1,
+    number: 0,
+    size: DEFAULT_PAGE_SIZE,
+  })
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false)
+  const [isLoadingList, setIsLoadingList] = useState(true)
+  const [listError, setListError] = useState('')
+
+  const [summary, setSummary] = useState({
+    total: null,
+    lowStock: null,
+    outOfStock: null,
+  })
+  const [summaryLoading, setSummaryLoading] = useState(true)
+
+  // Categories observed from real backend responses (backend has no /categories endpoint)
+  const [knownCategories, setKnownCategories] = useState([])
+
+  // Drawer & dialog states
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const [editingProduct, setEditingProduct] = useState(null)
-  const [productToDelete, setProductToDelete] = useState(null)
   const [isSavingProduct, setIsSavingProduct] = useState(false)
 
-  // Fetch products from API on component mount
+  const [productToDelete, setProductToDelete] = useState(null)
+  const [isDeletingProduct, setIsDeletingProduct] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+
+  // Guards against out-of-order responses
+  const listRequestIdRef = useRef(0)
+
+  // Debounce product name search (~350ms) and reset pagination to page 0
   useEffect(() => {
-    const fetchProducts = async () => {
+    const timer = window.setTimeout(() => {
+      const next = searchInput.trim()
+      setDebouncedSearch((current) => {
+        if (current !== next) {
+          setPage(0)
+        }
+        return next
+      })
+    }, SEARCH_DEBOUNCE_MS)
+
+    return () => window.clearTimeout(timer)
+  }, [searchInput])
+
+  // Fetch accurate server-side inventory counts via size=1 queries
+  useEffect(() => {
+    const controller = new AbortController()
+    let active = true
+
+    async function loadSummary() {
+      setSummaryLoading(true)
       try {
-        setLoading(true)
-        setError(null)
-        const data = await productService.getAllProducts()
-        setProducts(data)
-      } catch (err) {
-        setError(err.message)
-        console.error('Error fetching products:', err)
+        const counts = await productService.getInventorySummary({ signal: controller.signal })
+        if (active) {
+          setSummary(counts)
+        }
+      } catch (error) {
+        if (!isAbortError(error) && active) {
+          setSummary({ total: null, lowStock: null, outOfStock: null })
+        }
       } finally {
-        setLoading(false)
+        if (active) {
+          setSummaryLoading(false)
+        }
       }
     }
 
-    fetchProducts()
+    loadSummary()
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [refreshKey])
+
+  // Fetch active server-side product page (single-mode endpoint matching backend capabilities)
+  useEffect(() => {
+    const controller = new AbortController()
+    const requestId = ++listRequestIdRef.current
+    const params = { page, size: pageSize, sortBy }
+
+    async function loadProducts() {
+      setIsLoadingList(true)
+      setListError('')
+
+      try {
+        let result
+        if (debouncedSearch) {
+          result = await productService.searchProductsPage(debouncedSearch, params, {
+            signal: controller.signal,
+          })
+        } else if (category) {
+          result = await productService.getProductsByCategoryPage(category, params, {
+            signal: controller.signal,
+          })
+        } else if (stockView === 'low') {
+          result = await productService.getLowStockProductsPage(LOW_STOCK_THRESHOLD, params, {
+            signal: controller.signal,
+          })
+        } else if (stockView === 'out') {
+          result = await productService.getLowStockProductsPage(OUT_OF_STOCK_MIN, params, {
+            signal: controller.signal,
+          })
+        } else {
+          result = await productService.getProductsPage(params, { signal: controller.signal })
+        }
+
+        if (requestId !== listRequestIdRef.current) return
+
+        setPageData(result)
+        setHasLoadedOnce(true)
+
+        // Track unique categories encountered across responses without fetching entire catalog
+        if (result.content.length > 0) {
+          setKnownCategories((existing) => {
+            const nextSet = new Set(existing)
+            let changed = false
+            for (const item of result.content) {
+              if (item?.category && !nextSet.has(item.category)) {
+                nextSet.add(item.category)
+                changed = true
+              }
+            }
+            return changed ? [...nextSet].sort((a, b) => a.localeCompare(b)) : existing
+          })
+        }
+      } catch (error) {
+        if (isAbortError(error) || requestId !== listRequestIdRef.current) return
+        setListError(error.message || 'Unable to load products. Please try again.')
+        setHasLoadedOnce(true)
+      } finally {
+        if (requestId === listRequestIdRef.current) {
+          setIsLoadingList(false)
+        }
+      }
+    }
+
+    loadProducts()
+    return () => controller.abort()
+  }, [stockView, debouncedSearch, category, sortBy, page, pageSize, refreshKey])
+
+  const triggerRefresh = useCallback(() => {
+    setRefreshKey((current) => current + 1)
   }, [])
 
-  const categories = useMemo(
-    () => [...new Set(products.map((product) => product.category))].sort(),
-    [products],
-  )
-
-  const filteredProducts = useMemo(() => {
-    const normalizedSearch = searchTerm.trim().toLowerCase()
-
-    return products
-      .filter((product) => {
-      const searchableText = getProductSearchText(product)
-      const matchesSearch = normalizedSearch
-        ? searchableText.includes(normalizedSearch)
-        : true
-      const matchesCategory = filters.category ? product.category === filters.category : true
-      const matchesProductId = filters.productId
-        ? String(product.productId).includes(filters.productId.trim())
-        : true
-      const matchesStock = filters.lowStockOnly
-        ? product.stock < Number(filters.minimumStock || 0)
-        : true
-
-      return matchesSearch && matchesCategory && matchesProductId && matchesStock
-    })
-      .sort((firstProduct, secondProduct) =>
-        compareSearchPriority(firstProduct, secondProduct, normalizedSearch),
-      )
-  }, [filters, products, searchTerm])
-
-  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / pageSize))
-  const visibleProducts = filteredProducts.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize,
-  )
-
-  const inventoryStats = useMemo(() => {
-    const totalStock = products.reduce((sum, product) => sum + product.stock, 0)
-    const inventoryValue = products.reduce(
-      (sum, product) => sum + product.price * product.stock,
-      0,
-    )
-    const lowStockCount = products.filter((product) => product.stock < 5).length
-
-    return {
-      totalProducts: products.length,
-      totalStock,
-      inventoryValue,
-      lowStockCount,
-    }
-  }, [products])
-
-  const handleSearchChange = (value) => {
-    setSearchTerm(value)
-    setCurrentPage(1)
+  // Filter / toolbar handlers (single active backend mode, always resets to first page)
+  const handleStockViewChange = (nextView) => {
+    setSearchInput('')
+    setDebouncedSearch('')
+    setCategory('')
+    setStockView(nextView)
+    setPage(0)
   }
 
-  const handleFiltersChange = (nextFilters) => {
-    setFilters(nextFilters)
-    setCurrentPage(1)
+  const handleSearchChange = (value) => {
+    setSearchInput(value)
+    if (value.trim() && category) {
+      setCategory('')
+    }
+  }
+
+  const handleClearSearch = () => {
+    setSearchInput('')
+    setDebouncedSearch('')
+    setPage(0)
+  }
+
+  const handleCategoryChange = (nextCategory) => {
+    setSearchInput('')
+    setDebouncedSearch('')
+    setCategory(nextCategory)
+    if (nextCategory) {
+      setStockView('all')
+    }
+    setPage(0)
+  }
+
+  const handleSortChange = (nextSort) => {
+    setSortBy(nextSort)
+    setPage(0)
+  }
+
+  const handlePageSizeChange = (nextSize) => {
+    setPageSize(nextSize)
+    setPage(0)
   }
 
   const handleResetFilters = () => {
-    setFilters(emptyFilters)
-    setSearchTerm('')
-    setCurrentPage(1)
+    setStockView('all')
+    setSearchInput('')
+    setDebouncedSearch('')
+    setCategory('')
+    setSortBy('productId')
+    setPage(0)
   }
 
-  const handleAddProduct = () => {
+  const hasActiveFilters = useMemo(
+    () => Boolean(searchInput.trim() || category || stockView !== 'all' || sortBy !== 'productId'),
+    [searchInput, category, stockView, sortBy],
+  )
+
+  const isFilteredView = Boolean(debouncedSearch || category || stockView !== 'all')
+  const products = pageData.content
+  const showInitialSkeleton = isLoadingList && !hasLoadedOnce
+  const isRefreshing = isLoadingList && hasLoadedOnce
+
+  // Drawer handlers
+  const handleOpenAddDrawer = () => {
     setEditingProduct(null)
-    setIsFormOpen(true)
+    setIsDrawerOpen(true)
   }
 
-  const displaySuccess = (message) => {
-    setSuccess(message)
-    setTimeout(() => setSuccess(null), 3500)
-  }
-
-  const handleEditProduct = (product) => {
+  const handleOpenEditDrawer = (product) => {
     setEditingProduct(product)
-    setIsFormOpen(true)
+    setIsDrawerOpen(true)
   }
 
-  const handleUpsertProduct = async (productData) => {
+  const handleCloseDrawer = () => {
+    if (isSavingProduct) return
+    setIsDrawerOpen(false)
+    setEditingProduct(null)
+  }
+
+  const handleSaveProduct = async (productData) => {
     setIsSavingProduct(true)
     try {
       if (productData.productId) {
-        // Update existing product
-        const updatedProduct = await productService.updateProduct(
-          productData.productId,
-          productData,
-        )
-        setProducts((currentProducts) =>
-          currentProducts.map((product) =>
-            product.productId === productData.productId ? updatedProduct : product,
-          ),
-        )
-        displaySuccess('Product updated successfully.')
+        const updated = await productService.updateProduct(productData.productId, productData)
+        if (updated?.category) {
+          setKnownCategories((existing) =>
+            existing.includes(updated.category)
+              ? existing
+              : [...existing, updated.category].sort((a, b) => a.localeCompare(b)),
+          )
+        }
+        toast.success('Product updated')
       } else {
-        // Create new product
-        const newProduct = await productService.createProduct(productData)
-        setProducts((currentProducts) => [newProduct, ...currentProducts])
-        displaySuccess('Product added successfully.')
+        const created = await productService.createProduct(productData)
+        if (created?.category) {
+          setKnownCategories((existing) =>
+            existing.includes(created.category)
+              ? existing
+              : [...existing, created.category].sort((a, b) => a.localeCompare(b)),
+          )
+        }
+        toast.success('Product added')
       }
-      setError(null)
-      setIsFormOpen(false)
+
+      setIsDrawerOpen(false)
       setEditingProduct(null)
-      setCurrentPage(1)
-    } catch (err) {
-      setError(err.message)
-      setSuccess(null)
-      console.error('Error saving product:', err)
+      triggerRefresh()
+    } catch (error) {
+      toast.error(error?.message || 'Unable to save product.')
+      throw error
     } finally {
       setIsSavingProduct(false)
     }
   }
 
-  const handleDeleteProduct = async () => {
-    if (!productToDelete) {
-      return
-    }
+  // Delete handlers
+  const handleOpenDeleteDialog = (product) => {
+    setDeleteError('')
+    setProductToDelete(product)
+  }
 
+  const handleCancelDelete = () => {
+    if (isDeletingProduct) return
+    setDeleteError('')
+    setProductToDelete(null)
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!productToDelete || isDeletingProduct) return
+
+    setIsDeletingProduct(true)
+    setDeleteError('')
     try {
       await productService.deleteProduct(productToDelete.productId)
-      setProducts((currentProducts) =>
-        currentProducts.filter((product) => product.productId !== productToDelete.productId),
-      )
+      const deletedLastOnPage = products.length === 1 && page > 0
       setProductToDelete(null)
-      setCurrentPage(1)
-      displaySuccess('Product deleted successfully.')
-      setError(null)
-    } catch (err) {
-      setError(err.message)
-      setSuccess(null)
-      console.error('Error deleting product:', err)
+      toast.success('Product deleted')
+      if (deletedLastOnPage) {
+        setPage((current) => Math.max(0, current - 1))
+      } else {
+        triggerRefresh()
+      }
+    } catch (error) {
+      const message = error?.message || 'Unable to delete product. Please try again.'
+      setDeleteError(message)
+      toast.error(message)
+    } finally {
+      setIsDeletingProduct(false)
     }
   }
 
   return (
-    <section className="products-page">
-      {/* Error Display */}
-      {error && (
-        <div className="error-banner">
-          <strong>Error:</strong> {error}
-          <button onClick={() => setError(null)}>Dismiss</button>
-        </div>
-      )}
-
-      <div className="products-hero">
-        <div>
-          <span className="products-eyebrow">Product Management</span>
-          <h1>Inventory catalog</h1>
-          <p>
-            Manage tenant-ready product records, stock levels, and searchable inventory data from a clean operational workspace.
+    <div className="flex flex-col gap-5">
+      {/* Compact page header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-0.5">
+          <h1 className="ei-page-heading">Products</h1>
+          <p className="text-[14px] text-muted-foreground">
+            Manage products and stock levels.
           </p>
         </div>
-        <button type="button" className="primary-action" onClick={handleAddProduct} disabled={isSavingProduct}>
-          Add Product
-        </button>
+
+        <Button
+          onClick={handleOpenAddDrawer}
+          disabled={isSavingProduct}
+          className="w-full sm:w-auto"
+        >
+          <Plus strokeWidth={2.25} />
+          <span>Add product</span>
+        </Button>
       </div>
 
-      {success && (
-        <div className="success-banner">
-          <strong>Success:</strong> {success}
-          <button type="button" onClick={() => setSuccess(null)}>
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      <div className="product-stats" aria-label="Product summary">
-        <div className="stat-card">
-          <span>Total products</span>
-          <strong>{inventoryStats.totalProducts}</strong>
-        </div>
-        <div className="stat-card">
-          <span>Units in stock</span>
-          <strong>{inventoryStats.totalStock}</strong>
-        </div>
-        <div className="stat-card">
-          <span>Inventory value</span>
-          <strong>{formatCurrency(inventoryStats.inventoryValue)}</strong>
-        </div>
-        <div className="stat-card warning">
-          <span>Low stock items</span>
-          <strong>{inventoryStats.lowStockCount}</strong>
-        </div>
-      </div>
-
-      <div className="products-toolbar">
-        <div className="search-field">
-          <label htmlFor="productSearch">Search by product name</label>
-          <input
-            id="productSearch"
-            type="search"
-            value={searchTerm}
-            onChange={(event) => handleSearchChange(event.target.value)}
-            placeholder="Search laptop, printer, coffee..."
-          />
-        </div>
-      </div>
-
-      <ProductFilters
-        filters={filters}
-        categories={categories}
-        onChange={handleFiltersChange}
-        onReset={handleResetFilters}
+      {/* Compact server-backed inventory summary */}
+      <InventorySummary
+        summary={summary}
+        loading={summaryLoading}
+        activeView={debouncedSearch || category ? '' : stockView}
+        onSelectView={handleStockViewChange}
       />
 
-      <div className="products-panel">
-        {loading ? (
-          <div className="loading-state">
-            <div className="spinner"></div>
-            <p>Loading products...</p>
+      {/* Main toolbar + data table container */}
+      <div className="overflow-hidden rounded-md border border-border bg-surface">
+        <div className="p-4">
+          <ProductFilters
+            stockView={stockView}
+            searchInput={searchInput}
+            category={category}
+            categories={knownCategories}
+            sortBy={sortBy}
+            hasActiveFilters={hasActiveFilters}
+            onStockViewChange={handleStockViewChange}
+            onSearchChange={handleSearchChange}
+            onClearSearch={handleClearSearch}
+            onCategoryChange={handleCategoryChange}
+            onSortChange={handleSortChange}
+            onReset={handleResetFilters}
+          />
+        </div>
+
+        {/* Subtle background refresh status bar */}
+        {isRefreshing && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center gap-2 border-t border-border bg-surface-subtle/60 px-4 py-1.5 text-[12px] text-muted-foreground"
+          >
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            <span>Updating results…</span>
+          </div>
+        )}
+
+        {/* Data region */}
+        {showInitialSkeleton ? (
+          <ProductsTableSkeleton rows={6} />
+        ) : listError ? (
+          <div className="border-t border-border p-4">
+            <ErrorState
+              title="Unable to load products"
+              description={listError}
+              onRetry={triggerRefresh}
+            />
+          </div>
+        ) : products.length === 0 ? (
+          <div className="border-t border-border p-4">
+            {isFilteredView ? (
+              <EmptyState
+                icon={SearchX}
+                title="No matching products"
+                description="Try a different search or adjust your filters."
+                className="border-0 bg-transparent"
+                action={
+                  <Button variant="outline" size="sm" onClick={handleResetFilters}>
+                    Clear filters
+                  </Button>
+                }
+              />
+            ) : (
+              <EmptyState
+                icon={PackageOpen}
+                title="No products yet"
+                description="Add your first product to start managing your inventory."
+                className="border-0 bg-transparent"
+                action={
+                  <Button size="sm" onClick={handleOpenAddDrawer}>
+                    <Plus strokeWidth={2.25} />
+                    <span>Add product</span>
+                  </Button>
+                }
+              />
+            )}
           </div>
         ) : (
           <>
-            <div className="panel-heading">
-          <div>
-            <h2>Products</h2>
-            <p>
-              Showing {visibleProducts.length} of {filteredProducts.length} matching products.
-            </p>
-          </div>
-        </div>
-
-        <ProductTable
-          products={visibleProducts}
-          onEdit={handleEditProduct}
-          onDelete={setProductToDelete}
-          isSavingProduct={isSavingProduct}
-        />
-
-        <div className="product-card-list">
-          {visibleProducts.map((product) => (
-            <ProductCard
-              key={product.productId}
-              product={product}
-              onEdit={handleEditProduct}
-              onDelete={setProductToDelete}
-              isSavingProduct={isSavingProduct}
+            <ProductTable
+              products={products}
+              sortBy={sortBy}
+              onSortChange={handleSortChange}
+              onEdit={handleOpenEditDrawer}
+              onDelete={handleOpenDeleteDialog}
+              isRefreshing={isRefreshing}
+              disabled={isSavingProduct || isDeletingProduct}
             />
-          ))}
-        </div>
 
-        {visibleProducts.length === 0 && (
-          <div className="empty-products">
-            <h3>No products found</h3>
-            <p>Try changing the search term or resetting filters.</p>
-          </div>
+            {/* Mobile list */}
+            <div className={isRefreshing ? 'opacity-70 ei-transition md:hidden' : 'md:hidden'}>
+              {products.map((product) => (
+                <ProductCard
+                  key={product.productId}
+                  product={product}
+                  onEdit={handleOpenEditDrawer}
+                  onDelete={handleOpenDeleteDialog}
+                  disabled={isSavingProduct || isDeletingProduct}
+                />
+              ))}
+            </div>
+          </>
         )}
 
-        <Pagination
-          currentPage={currentPage}
-          totalPages={totalPages}
-          onPageChange={setCurrentPage}
-        />
-          </>
+        {/* Compact pagination footer (hidden when showing initial skeleton or fatal error) */}
+        {!showInitialSkeleton && !listError && pageData.totalElements > 0 && (
+          <Pagination
+            currentPage={page}
+            totalPages={pageData.totalPages}
+            totalElements={pageData.totalElements}
+            pageSize={pageSize}
+            visibleCount={products.length}
+            disabled={isLoadingList}
+            onPageChange={setPage}
+            onPageSizeChange={handlePageSizeChange}
+          />
         )}
       </div>
 
-      {isFormOpen && (
-        <ProductForm
-          product={editingProduct}
-          onSubmit={handleUpsertProduct}
-          onClose={() => {
-            setIsFormOpen(false)
-            setEditingProduct(null)
-          }}
-          isSubmitting={isSavingProduct}
-        />
-      )}
+      {/* Add / Edit slide-over drawer */}
+      <ProductForm
+        open={isDrawerOpen}
+        product={editingProduct}
+        onSubmit={handleSaveProduct}
+        onClose={handleCloseDrawer}
+        isSubmitting={isSavingProduct}
+      />
 
-      {productToDelete && (
-        <DeleteModal
-          product={productToDelete}
-          onCancel={() => setProductToDelete(null)}
-          onConfirm={handleDeleteProduct}
-        />
-      )}
-    </section>
+      {/* Delete confirmation dialog */}
+      <DeleteModal
+        product={productToDelete}
+        isDeleting={isDeletingProduct}
+        error={deleteError}
+        onCancel={handleCancelDelete}
+        onConfirm={handleConfirmDelete}
+      />
+    </div>
   )
-}
-
-function formatCurrency(value) {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 0,
-  }).format(value)
-}
-
-function getProductSearchText(product) {
-  return [
-    product.productId,
-    product.name,
-    product.category,
-    product.brand,
-  ]
-    .filter((value) => value !== null && value !== undefined)
-    .join(' ')
-    .toLowerCase()
-}
-
-function compareSearchPriority(firstProduct, secondProduct, searchTerm) {
-  if (!searchTerm) {
-    return 0
-  }
-
-  const firstName = String(firstProduct.name || '').toLowerCase()
-  const secondName = String(secondProduct.name || '').toLowerCase()
-  const firstStartsWith = firstName.startsWith(searchTerm)
-  const secondStartsWith = secondName.startsWith(searchTerm)
-
-  if (firstStartsWith === secondStartsWith) {
-    return firstName.localeCompare(secondName)
-  }
-
-  return firstStartsWith ? -1 : 1
 }
 
 export default ProductsPage

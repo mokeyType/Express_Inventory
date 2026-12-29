@@ -1,11 +1,18 @@
+import { useLocation } from 'react-router-dom'
 import { cn } from '@/lib/utils'
+
+// Routes migrated to the Phase 1+ light-mode design system render directly on bg-canvas.
+const MIGRATED_ROUTES = new Set(['/products'])
 
 /**
  * Consistent responsive main content container used across all authenticated routes.
- * Includes a temporary scoped surface wrapper so unmigrated dark-styled pages remain
- * legible against the new light-mode shell until each page is redesigned in later phases.
+ * Unmigrated legacy dark-styled pages stay wrapped in .ei-legacy-page-frame for
+ * readability until their respective redesign phases.
  */
 function PageContainer({ children, className }) {
+  const { pathname } = useLocation()
+  const isMigrated = MIGRATED_ROUTES.has(pathname)
+
   return (
     <main
       id="main-content"
@@ -15,7 +22,11 @@ function PageContainer({ children, className }) {
         className,
       )}
     >
-      <div className="ei-legacy-page-frame min-w-0 w-full">{children}</div>
+      {isMigrated ? (
+        <div className="min-w-0 w-full">{children}</div>
+      ) : (
+        <div className="ei-legacy-page-frame min-w-0 w-full">{children}</div>
+      )}
     </main>
   )
 }

@@ -161,9 +161,7 @@ body {
   transform: none;
 }
 
-input,
-select,
-textarea,
+:is(.ei-legacy-page-frame, .login-page, .landing-page, .home-page) :is(input, select, textarea),
 :is(.search-field input, .filter-field input, .filter-field select, .product-form-field input,
   .dashboard-field input, .dashboard-field select, .sale-field input, .sale-field select,
   .sales-search-field input, .form-group input, .form-group textarea, .login-field input) {
@@ -174,15 +172,14 @@ textarea,
   padding: 0.55rem 0.7rem;
 }
 
-input,
-select,
+:is(.ei-legacy-page-frame, .login-page, .landing-page, .home-page) :is(input, select),
 :is(.search-field input, .filter-field input, .filter-field select, .product-form-field input,
   .dashboard-field input, .dashboard-field select, .sale-field input, .sale-field select,
   .sales-search-field input, .form-group input, .login-field input) {
   min-height: var(--control-height);
 }
 
-:is(input, select, textarea):focus {
+:is(.ei-legacy-page-frame, .login-page, .landing-page, .home-page) :is(input, select, textarea):focus {
   border-color: #2cbb5d;
   box-shadow: 0 0 0 2px rgba(44, 187, 93, 0.15);
 }
