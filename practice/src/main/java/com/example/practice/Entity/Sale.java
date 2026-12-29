@@ -7,7 +7,13 @@ import java.time.LocalTime;
 import java.util.List;
 
 @Entity
-@Table(name = "sales")
+@Table(
+        name = "sales",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_sales_user_idempotency_key",
+                columnNames = {"user_id", "idempotency_key"}
+        )
+)
 public class Sale {
 
     @Id
@@ -20,6 +26,9 @@ public class Sale {
 
     @Column(name = "Sale_Time")
     private LocalTime saleTime;
+
+    @Column(name = "idempotency_key", length = 100)
+    private String idempotencyKey;
 
     @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
@@ -42,6 +51,9 @@ public class Sale {
 
     public LocalTime getSaleTime() { return saleTime; }
     public void setSaleTime(LocalTime saleTime) { this.saleTime = saleTime; }
+
+    public String getIdempotencyKey() { return idempotencyKey; }
+    public void setIdempotencyKey(String idempotencyKey) { this.idempotencyKey = idempotencyKey; }
 
     public User getOwner() { return owner; }
     public void setOwner(User owner) { this.owner = owner; }

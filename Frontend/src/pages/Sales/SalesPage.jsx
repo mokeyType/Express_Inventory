@@ -22,6 +22,13 @@ import {
 const CATALOG_PAGE_SIZE = 10
 const SEARCH_DEBOUNCE_MS = 350
 
+function generateIdempotencyKey() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return `sale-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`
+}
+
 function SalesPage() {
   // Sale date/time (local defaults, preserved for recording earlier sales)
   const todayLocal = getLocalDateString()
@@ -59,6 +66,7 @@ function SalesPage() {
   // Synchronous guards against stale catalog responses and duplicate sale submissions
   const catalogRequestIdRef = useRef(0)
   const submittingRef = useRef(false)
+  const pendingSubmissionRef = useRef({ fingerprint: null, key: null, saleTime: null })
 
   // Debounce product name search
   useEffect(() => {
@@ -323,13 +331,30 @@ function SalesPage() {
       return
     }
 
+    const cartItems = selectedProducts.map((item) => ({
+      productId: item.productId,
+      quantity: Number(item.quantity),
+    }))
+    const payloadFingerprint = JSON.stringify({
+      saleDate,
+      saleTime: timeManuallyEdited ? toApiTimeString(saleTime) : null,
+      items: cartItems,
+    })
+    if (
+      pendingSubmissionRef.current.fingerprint !== payloadFingerprint ||
+      !pendingSubmissionRef.current.key
+    ) {
+      pendingSubmissionRef.current = {
+        fingerprint: payloadFingerprint,
+        key: generateIdempotencyKey(),
+        saleTime: timeManuallyEdited ? toApiTimeString(saleTime) : toApiTimeString(null),
+      }
+    }
+    const idempotencyKey = pendingSubmissionRef.current.key
     const requestPayload = {
       saleDate,
-      saleTime: timeManuallyEdited ? toApiTimeString(saleTime) : toApiTimeString(null),
-      items: selectedProducts.map((item) => ({
-        productId: item.productId,
-        quantity: Number(item.quantity),
-      })),
+      saleTime: pendingSubmissionRef.current.saleTime,
+      items: cartItems,
     }
 
     const snapshotSummary = {
@@ -346,7 +371,8 @@ function SalesPage() {
     setSubmitErrorUncertain(false)
 
     try {
-      const response = await salesService.createSale(requestPayload)
+      const response = await salesService.createSale(requestPayload, { idempotencyKey })
+      pendingSubmissionRef.current = { fingerprint: null, key: null }
 
       setCompletedSale({
         saleId: response?.saleId ?? null,
@@ -369,25 +395,36 @@ function SalesPage() {
       const message = error?.message || ''
 
       if (isUncertainOutcome(error)) {
-        // Uncertain outcome: never auto-retry to avoid duplicate sales
+        // Uncertain outcome: keep idempotency key and never auto-retry to avoid duplicate sales
         setSubmitErrorUncertain(true)
         setSubmitError(
           'Your selected products have been preserved. Check your sales history before attempting to record this sale again.',
         )
       } else if (status === 400) {
+        pendingSubmissionRef.current = { fingerprint: null, key: null }
         setSubmitErrorUncertain(false)
         setSubmitError(
           message || 'Some products no longer have enough stock. Review quantities and try again.',
         )
         await refreshCartStock(selectedProducts)
         refreshCatalog()
+      } else if (status === 409) {
+        pendingSubmissionRef.current = { fingerprint: null, key: null }
+        setSubmitErrorUncertain(false)
+        setSubmitError(
+          message || 'This sale conflicted with another update. Stock has been refreshed — please try again.',
+        )
+        await refreshCartStock(selectedProducts)
+        refreshCatalog()
       } else if (status === 404) {
+        pendingSubmissionRef.current = { fingerprint: null, key: null }
         setSubmitErrorUncertain(false)
         setSubmitError(
           message || 'One or more products are no longer available. Review your sale and try again.',
         )
         refreshCatalog()
       } else {
+        pendingSubmissionRef.current = { fingerprint: null, key: null }
         setSubmitErrorUncertain(false)
         setSubmitError(message || 'Unable to record this sale. Please try again.')
       }

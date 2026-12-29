@@ -10,6 +10,7 @@ public class ProductResponse {
     private String brand;
     private BigDecimal price;
     private Integer stock;
+    private Long version;
 
     // Getters and Setters
     public int getProductId() { return productId; }
@@ -29,4 +30,7 @@ public class ProductResponse {
 
     public Integer getStock() { return stock; }
     public void setStock(Integer stock) { this.stock = stock; }
+
+    public Long getVersion() { return version; }
+    public void setVersion(Long version) { this.version = version; }
 }

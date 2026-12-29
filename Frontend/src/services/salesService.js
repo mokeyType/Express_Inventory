@@ -28,9 +28,12 @@ const getSaleById = async (id, { signal } = {}) => {
   }
 }
 
-const createSale = async (saleData) => {
+const createSale = async (saleData, { idempotencyKey } = {}) => {
   try {
-    const response = await api.post('/sales/create', saleData)
+    const config = idempotencyKey
+      ? { headers: { 'Idempotency-Key': idempotencyKey } }
+      : undefined
+    const response = await api.post('/sales/create', saleData, config)
     return response.data
   } catch (error) {
     throw new Error(getNormalizedErrorMessage(error, 'Unable to record sale. Please try again.'), {

@@ -17,6 +17,8 @@ public interface SaleRepo extends JpaRepository<Sale, Integer> {
     // by id AND owner
     Optional<Sale> findBySaleIdAndOwner(int saleId, User owner);
 
+    Optional<Sale> findByOwnerAndIdempotencyKey(User owner, String idempotencyKey);
+
     // by date for this owner
     List<Sale> findBySaleDateAndOwner(LocalDate date, User owner);
 

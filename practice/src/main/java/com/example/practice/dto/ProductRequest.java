@@ -34,6 +34,9 @@ public class ProductRequest {
     @Min(value = 0, message = "Stock cannot be negative")
     private Integer stock;
 
+    @Schema(description = "Optional optimistic locking version returned when reading the product", example = "0")
+    private Long version;
+
     // Getters and Setters
 
     public String getCategory() { return category; }
@@ -50,4 +53,7 @@ public class ProductRequest {
 
     public Integer getStock() { return stock; }
     public void setStock(Integer stock) { this.stock = stock; }
+
+    public Long getVersion() { return version; }
+    public void setVersion(Long version) { this.version = version; }
 }

@@ -14,6 +14,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.AuthenticationException;
@@ -48,19 +49,7 @@ public class UserService {
         String normalizedEmail = request.getEmail().trim().toLowerCase();
         log.info("Register attempt: {}", normalizedEmail);
 
-        if (userRepo.existsByEmail(normalizedEmail)) {
-            User existing = userRepo.findByEmail(normalizedEmail)
-                    .orElseThrow();
-
-            if (existing.getAuthProvider() == AuthProvider.GOOGLE) {
-                throw new WrongAuthProviderException(
-                        "This email is already registered via Google. " +
-                                "Please log in using Google."
-                );
-            }
-
-            throw new ConflictException("Email already registered");
-        }
+        userRepo.findByEmail(normalizedEmail).ifPresent(this::throwExistingEmailException);
 
         User user = new User();
         user.setName(request.getName().trim());
@@ -69,7 +58,13 @@ public class UserService {
         user.setAuthProvider(AuthProvider.LOCAL);
         user.setRole(User.Role.USER);
 
-        User saved = userRepo.save(user);
+        User saved;
+        try {
+            saved = userRepo.saveAndFlush(user);
+        } catch (DataIntegrityViolationException ex) {
+            userRepo.findByEmail(normalizedEmail).ifPresent(this::throwExistingEmailException);
+            throw new ConflictException("Email already registered");
+        }
         log.info("LOCAL user registered: {}", normalizedEmail);
 
         String token = jwtService.generateToken(saved);
@@ -130,5 +125,15 @@ public class UserService {
 
     public void logout(HttpServletResponse response) {
         jwtCookieService.clearJwtCookie(response);
+    }
+
+    private void throwExistingEmailException(User existing) {
+        if (existing.getAuthProvider() == AuthProvider.GOOGLE) {
+            throw new WrongAuthProviderException(
+                    "This email is already registered via Google. " +
+                            "Please log in using Google."
+            );
+        }
+        throw new ConflictException("Email already registered");
     }
 }

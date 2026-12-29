@@ -31,6 +31,9 @@ public class SalesItem {
     @Column(name = "Amount", precision = 12, scale = 2, nullable = false)
     private BigDecimal amount;
 
+    @Column(name = "unit_price", precision = 12, scale = 2)
+    private BigDecimal unitPrice;
+
     // Default Constructor
     public SalesItem() {}
 
@@ -78,5 +81,13 @@ public class SalesItem {
 
     public void setAmount(BigDecimal amount) {
         this.amount = amount;
+    }
+
+    public BigDecimal getUnitPrice() {
+        return unitPrice;
+    }
+
+    public void setUnitPrice(BigDecimal unitPrice) {
+        this.unitPrice = unitPrice;
     }
 }

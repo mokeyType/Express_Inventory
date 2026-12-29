@@ -7,6 +7,7 @@ import java.util.*;
 
 @Entity
 @Table(name = "product")
+@org.hibernate.annotations.Check(constraints = "P_stock >= 0")
 public class Product {
 
     @Id
@@ -28,6 +29,10 @@ public class Product {
 
     @Column(name = "P_stock")
     private Integer stock;
+
+    @Version
+    @Column(name = "version", nullable = false, columnDefinition = "bigint default 0")
+    private Long version = 0L;
 
     @Column(name = "is_delete", nullable = false, columnDefinition = "boolean default true")
     private boolean isDelete = true;
@@ -67,6 +72,9 @@ public class Product {
 
     public Integer getStock() { return stock; }
     public void setStock(Integer stock) { this.stock = stock; }
+
+    public Long getVersion() { return version; }
+    public void setVersion(Long version) { this.version = version; }
 
     public boolean getIsDelete() { return isDelete; }
     public void setIsDelete(boolean isDelete) { this.isDelete = isDelete; }

@@ -289,6 +289,9 @@ function ProductsPage() {
       setEditingProduct(null)
       triggerRefresh()
     } catch (error) {
+      if (error?.cause?.response?.status === 409) {
+        triggerRefresh()
+      }
       toast.error(error?.message || 'Unable to save product.')
       throw error
     } finally {

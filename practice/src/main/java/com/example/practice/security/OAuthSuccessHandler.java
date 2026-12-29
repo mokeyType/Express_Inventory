@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.core.Authentication;
@@ -54,24 +55,53 @@ public class OAuthSuccessHandler
 
         // Step 1 — get user info from Google
         OAuth2User oauthUser = (OAuth2User) authentication.getPrincipal();
-        String email = oauthUser.getAttribute("email");
-        String name  = oauthUser.getAttribute("name");
+        String rawEmail = oauthUser.getAttribute("email");
+        String name = oauthUser.getAttribute("name");
 
+        if (rawEmail == null || rawEmail.trim().isEmpty()) {
+            log.warn("OAuth callback missing email attribute");
+            clearOAuthCookie(response);
+            writeJsonResponse(
+                    response,
+                    HttpServletResponse.SC_BAD_REQUEST,
+                    "error",
+                    "Google account email could not be verified."
+            );
+            return;
+        }
+
+        String email = rawEmail.trim().toLowerCase();
         log.info("OAuth success for: {}", email);
 
-        // Step 2 — find or register user
+        // Step 2 — atomically find or register user (safe under concurrent callbacks)
         User user = userRepository.findByEmail(email).orElse(null);
 
-        // Step 3 — handle provider mismatch
-        // LOCAL user trying to login via Google
-        if (user != null &&
-                user.getAuthProvider() == User.AuthProvider.LOCAL) {
+        if (user == null) {
+            log.info("New OAuth user registering: {}", email);
+
+            User newUser = new User();
+            newUser.setEmail(email);
+            newUser.setName(name != null && !name.trim().isEmpty() ? name.trim() : email);
+            newUser.setPassword(null);            // OAuth users have no password
+            newUser.setRole(User.Role.USER);      // ← must set role
+            newUser.setAuthProvider(User.AuthProvider.GOOGLE);
+
+            try {
+                user = userRepository.saveAndFlush(newUser);
+                log.info("OAuth user registered: {}", email);
+            } catch (DataIntegrityViolationException ex) {
+                log.info("Concurrent user creation detected for OAuth email {}, re-reading", email);
+                user = userRepository.findByEmail(email).orElseThrow(() -> ex);
+            }
+        }
+
+        // Step 3 — handle provider mismatch (also catches simultaneous LOCAL signup)
+        if (user.getAuthProvider() == User.AuthProvider.LOCAL) {
 
             log.warn("LOCAL user tried OAuth: {}", email);
 
             clearOAuthCookie(response);
 
-            // ← mastikaley end response — return JSON, no redirect
             writeJsonResponse(
                     response,
                     HttpServletResponse.SC_FORBIDDEN,
@@ -79,22 +109,7 @@ public class OAuthSuccessHandler
                     "This email is registered with email and password. " +
                             "Please log in using your email and password."
             );
-            return;  // ← stop here, nothing else runs
-        }
-
-        // Step 4 — register new Google user if not exists
-        if (user == null) {
-            log.info("New OAuth user registering: {}", email);
-
-            user = new User();
-            user.setEmail(email);
-            user.setName(name);
-            user.setPassword(null);            // OAuth users have no password
-            user.setRole(User.Role.USER);      // ← must set role
-            user.setAuthProvider(User.AuthProvider.GOOGLE);
-
-            user = userRepository.save(user);
-            log.info("OAuth user registered: {}", email);
+            return;
         }
 
         // Step 5 — generate JWT

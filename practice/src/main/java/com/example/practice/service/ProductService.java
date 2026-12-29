@@ -6,6 +6,7 @@ import com.example.practice.Repo.ProductRepo;
 import com.example.practice.dto.ProductRequest;
 import com.example.practice.dto.ProductResponse;
 import com.example.practice.exception.BadRequestException;
+import com.example.practice.exception.ConflictException;
 import com.example.practice.exception.ResourceNotFoundException;
 import com.example.practice.security.AuthUtil;
 import org.slf4j.Logger;
@@ -16,9 +17,11 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Objects;
 import java.util.Set;
 
 @Service
@@ -34,6 +37,7 @@ public class ProductService {
     @Autowired
     private AuthUtil authUtil;
 
+    @Transactional
     public ProductResponse addProduct(ProductRequest request) {
         User user = authUtil.getCurrentUser();
         log.info("Adding product for user: {}", user.getId());
@@ -46,6 +50,7 @@ public class ProductService {
         return toResponse(saved);
     }
 
+    @Transactional(readOnly = true)
     public Page<ProductResponse> getAllProductsPaginated(int page, int size, String sortBy) {
         User user = authUtil.getCurrentUser();
         Pageable pageable = buildPageable(page, size, sortBy);
@@ -54,6 +59,7 @@ public class ProductService {
                 .map(this::toResponse);
     }
 
+    @Transactional(readOnly = true)
     public Page<ProductResponse> getAccCategory(
             String category, int page, int size, String sortBy) {
         User user = authUtil.getCurrentUser();
@@ -64,6 +70,7 @@ public class ProductService {
                 .map(this::toResponse);
     }
 
+    @Transactional(readOnly = true)
     public ProductResponse getProductById(int id) {
         User user = authUtil.getCurrentUser();
 
@@ -75,6 +82,7 @@ public class ProductService {
         return toResponse(product);
     }
 
+    @Transactional(readOnly = true)
     public Page<ProductResponse> getProductlessStock(
             int minStock, int page, int size, String sortBy) {
         User user = authUtil.getCurrentUser();
@@ -85,10 +93,12 @@ public class ProductService {
                 .map(this::toResponse);
     }
 
+    @Transactional(timeout = 15)
     public void deleteProduct(int id) {
         User user = authUtil.getCurrentUser();
 
-        Product product = productRepository.findByProductIdAndOwnerAndIsDeleteTrue(id, user)
+        Product product = productRepository
+                .findWithLockByProductIdAndOwnerAndIsDeleteTrue(id, user)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Product with id " + id + " not found"
                 ));
@@ -98,18 +108,31 @@ public class ProductService {
         log.info("Product {} soft-deleted by user {}", id, user.getId());
     }
 
+    @Transactional(timeout = 15)
     public ProductResponse upsertProduct(int id, ProductRequest request) {
         User user = authUtil.getCurrentUser();
 
         Product product = productRepository
-                .findByProductIdAndOwnerAndIsDeleteTrue(id, user)
-                .orElse(new Product());
+                .findWithLockByProductIdAndOwnerAndIsDeleteTrue(id, user)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Product with id " + id + " not found"
+                ));
+
+        if (request.getVersion() != null
+                && !Objects.equals(request.getVersion(), product.getVersion())) {
+            throw new ConflictException(
+                    "This product was updated by another action (such as a recent sale or edit). "
+                            + "Please refresh and try again."
+            );
+        }
 
         applyRequest(product, request);
         product.setOwner(user);
 
-        return toResponse(productRepository.save(product));
+        return toResponse(productRepository.saveAndFlush(product));
     }
+
+    @Transactional(readOnly = true)
     public Page<ProductResponse> searchProductByName(
             String name,int page,int size,String sortBy){
         User user = authUtil.getCurrentUser();
@@ -151,6 +174,7 @@ public class ProductService {
         response.setBrand(product.getBrand());
         response.setPrice(product.getPrice());
         response.setStock(product.getStock());
+        response.setVersion(product.getVersion());
         return response;
     }
 

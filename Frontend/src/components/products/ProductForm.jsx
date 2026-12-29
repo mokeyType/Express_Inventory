@@ -163,6 +163,9 @@ function ProductDrawerContent({ product, onSubmit, onClose, isSubmitting }) {
     try {
       await onSubmit({
         ...(product?.productId ? { productId: product.productId } : {}),
+        ...(product?.productId && product?.version !== undefined && product?.version !== null
+          ? { version: product.version }
+          : {}),
         name: formData.name.trim(),
         category: formData.category.trim(),
         brand: formData.brand.trim(),

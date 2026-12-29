@@ -114,10 +114,12 @@ public class ProductController {
         return ResponseEntity.ok("Product deleted successfully");
     }
 
-    @Operation(summary = "Update or create product by ID")
+    @Operation(summary = "Update an existing product by ID")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Product updated or created"),
-            @ApiResponse(responseCode = "400", description = "Invalid input")
+            @ApiResponse(responseCode = "200", description = "Product updated"),
+            @ApiResponse(responseCode = "400", description = "Invalid input"),
+            @ApiResponse(responseCode = "404", description = "Product not found"),
+            @ApiResponse(responseCode = "409", description = "Product was modified concurrently")
     })
     @PutMapping("/upsert/{id}")
     public ResponseEntity<ProductResponse> upsert(

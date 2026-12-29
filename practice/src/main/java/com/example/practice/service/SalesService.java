@@ -14,26 +14,38 @@ import com.example.practice.dto.SaleResponse;
 import com.example.practice.exception.BadRequestException;
 import com.example.practice.exception.ResourceNotFoundException;
 import com.example.practice.security.AuthUtil;
+import jakarta.persistence.LockTimeoutException;
+import jakarta.persistence.OptimisticLockException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
 @Service
@@ -41,6 +53,14 @@ public class SalesService {
 
     private static final Logger log = LoggerFactory.getLogger(SalesService.class);
     private static final Set<String> ALLOWED_SORT_FIELDS = Set.of("saleId", "saleDate");
+    private static final int MAX_SALE_TX_ATTEMPTS = 3;
+    private static final int MAX_IDEMPOTENCY_KEY_LENGTH = 100;
+    private static final Set<Integer> RETRYABLE_SQL_ERROR_CODES = Set.of(
+            1205, // MySQL/TiDB lock wait timeout
+            1213, // Deadlock found when trying to get lock
+            9007, // TiDB write conflict
+            8028  // TiDB information schema changed during transaction
+    );
 
     @Autowired
     private SaleRepo saleRepository;
@@ -54,9 +74,60 @@ public class SalesService {
     @Autowired
     private AuthUtil authUtil;
 
-    @Transactional
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
     public SaleResponse createSale(SaleRequest request) {
+        return createSale(request, null);
+    }
+
+    public SaleResponse createSale(SaleRequest request, String idempotencyKey) {
+        String normalizedKey = normalizeIdempotencyKey(idempotencyKey);
         User user = authUtil.getCurrentUser();
+
+        TransactionTemplate writeTx = new TransactionTemplate(transactionManager);
+        writeTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        writeTx.setTimeout(15);
+
+        for (int attempt = 1; attempt <= MAX_SALE_TX_ATTEMPTS; attempt++) {
+            try {
+                return writeTx.execute(status ->
+                        createSaleInTransaction(user, request, normalizedKey));
+            } catch (DataIntegrityViolationException ex) {
+                if (normalizedKey != null) {
+                    Optional<SaleResponse> existing = findExistingSaleByKey(user, normalizedKey);
+                    if (existing.isPresent()) {
+                        log.info("Idempotent replay returned existing sale for user {}", user.getId());
+                        return existing.get();
+                    }
+                }
+                throw ex;
+            } catch (RuntimeException ex) {
+                if (attempt < MAX_SALE_TX_ATTEMPTS && isRetryableConcurrencyException(ex)) {
+                    long backoffMs = (attempt * 60L) + ThreadLocalRandom.current().nextLong(20L, 60L);
+                    log.warn("Transient concurrency conflict creating sale (attempt {}/{}), retrying in {}ms: {}",
+                            attempt, MAX_SALE_TX_ATTEMPTS, backoffMs, ex.getMessage());
+                    sleepBeforeRetry(backoffMs, ex);
+                    continue;
+                }
+                throw ex;
+            }
+        }
+
+        throw new IllegalStateException("Sale creation exceeded retry attempts");
+    }
+
+    private SaleResponse createSaleInTransaction(
+            User user, SaleRequest request, String normalizedKey) {
+        if (normalizedKey != null) {
+            Optional<Sale> existing = saleRepository.findByOwnerAndIdempotencyKey(user, normalizedKey);
+            if (existing.isPresent()) {
+                log.info("Returning existing sale {} for idempotency key (user {})",
+                        existing.get().getSaleId(), user.getId());
+                return toResponse(existing.get());
+            }
+        }
+
         Map<Product, Integer> requestedProducts = lockAndAggregateProducts(user, request.getItems());
 
         log.info("Creating sale with {} items for user: {}",
@@ -66,16 +137,19 @@ public class SalesService {
         sale.setSaleDate(request.getSaleDate());
         sale.setSaleTime(request.getSaleTime() != null ? request.getSaleTime() : LocalTime.now());
         sale.setOwner(user);
+        sale.setIdempotencyKey(normalizedKey);
 
         List<SalesItem> itemEntities = new ArrayList<>();
         requestedProducts.forEach((product, quantity) -> {
             product.setStock(product.getStock() - quantity);
 
+            BigDecimal unitPrice = product.getPrice();
             SalesItem item = new SalesItem();
             item.setSale(sale);
             item.setProduct(product);
             item.setQuantity(quantity);
-            item.setAmount(calculateAmount(product.getPrice(), quantity));
+            item.setUnitPrice(unitPrice);
+            item.setAmount(calculateAmount(unitPrice, quantity));
             itemEntities.add(item);
 
             log.info("Stock updated for: {}. Remaining: {}",
@@ -83,10 +157,19 @@ public class SalesService {
         });
 
         sale.setItems(itemEntities);
-        Sale savedSale = saleRepository.save(sale);
+        Sale savedSale = saleRepository.saveAndFlush(sale);
         log.info("Sale {} created by user {}", savedSale.getSaleId(), user.getEmail());
 
         return toResponse(savedSale);
+    }
+
+    private Optional<SaleResponse> findExistingSaleByKey(User user, String normalizedKey) {
+        TransactionTemplate readTx = new TransactionTemplate(transactionManager);
+        readTx.setReadOnly(true);
+        readTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        return readTx.execute(status ->
+                saleRepository.findByOwnerAndIdempotencyKey(user, normalizedKey)
+                        .map(this::toResponse));
     }
 
     @Transactional(readOnly = true)
@@ -163,20 +246,36 @@ public class SalesService {
 
     private Map<Product, Integer> lockAndAggregateProducts(
             User user, List<SaleItemRequest> items) {
-        Map<Integer, Integer> requestedQuantitiesByProductId = new TreeMap<>();
+        Map<Integer, Long> requestedQuantitiesByProductId = new TreeMap<>();
         for (SaleItemRequest itemRequest : items) {
-            requestedQuantitiesByProductId.merge(
-                    itemRequest.getProductId(),
-                    itemRequest.getQuantity(),
-                    Integer::sum
-            );
+            int productId = itemRequest.getProductId();
+            long quantity = itemRequest.getQuantity();
+            requestedQuantitiesByProductId.merge(productId, quantity, (existing, added) -> {
+                long sum;
+                try {
+                    sum = Math.addExact(existing, added);
+                } catch (ArithmeticException ex) {
+                    throw new BadRequestException(
+                            "Total quantity for product id " + productId + " is too large");
+                }
+                if (sum > Integer.MAX_VALUE) {
+                    throw new BadRequestException(
+                            "Total quantity for product id " + productId + " is too large");
+                }
+                return sum;
+            });
         }
 
         Map<Product, Integer> requestedProducts = new LinkedHashMap<>();
 
-        for (Map.Entry<Integer, Integer> entry : requestedQuantitiesByProductId.entrySet()) {
+        for (Map.Entry<Integer, Long> entry : requestedQuantitiesByProductId.entrySet()) {
             int productId = entry.getKey();
-            int requestedQuantity = entry.getValue();
+            long requestedQuantityLong = entry.getValue();
+            if (requestedQuantityLong <= 0 || requestedQuantityLong > Integer.MAX_VALUE) {
+                throw new BadRequestException(
+                        "Invalid total quantity for product id " + productId);
+            }
+            int requestedQuantity = (int) requestedQuantityLong;
 
             Product product = productRepository
                     .findWithLockByProductIdAndOwnerAndIsDeleteTrue(productId, user)
@@ -200,6 +299,51 @@ public class SalesService {
         return requestedProducts;
     }
 
+    private String normalizeIdempotencyKey(String idempotencyKey) {
+        if (idempotencyKey == null) {
+            return null;
+        }
+        String trimmed = idempotencyKey.trim();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        if (trimmed.length() > MAX_IDEMPOTENCY_KEY_LENGTH) {
+            throw new BadRequestException(
+                    "Idempotency-Key must be at most " + MAX_IDEMPOTENCY_KEY_LENGTH + " characters");
+        }
+        return trimmed;
+    }
+
+    private boolean isRetryableConcurrencyException(Throwable error) {
+        Throwable current = error;
+        int depth = 0;
+        while (current != null && depth < 12) {
+            if (current instanceof CannotAcquireLockException
+                    || current instanceof PessimisticLockingFailureException
+                    || current instanceof ObjectOptimisticLockingFailureException
+                    || current instanceof OptimisticLockException
+                    || current instanceof LockTimeoutException) {
+                return true;
+            }
+            if (current instanceof SQLException sqlEx
+                    && RETRYABLE_SQL_ERROR_CODES.contains(sqlEx.getErrorCode())) {
+                return true;
+            }
+            current = current.getCause();
+            depth++;
+        }
+        return false;
+    }
+
+    private void sleepBeforeRetry(long backoffMs, RuntimeException original) {
+        try {
+            Thread.sleep(backoffMs);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw original;
+        }
+    }
+
     private SaleResponse toResponse(Sale sale) {
         SaleResponse response = new SaleResponse();
         response.setSaleId(sale.getSaleId());
@@ -219,7 +363,7 @@ public class SalesService {
             itemResponse.setProductName(item.getProduct().getName());
             itemResponse.setCategory(item.getProduct().getCategory());
             itemResponse.setBrand(item.getProduct().getBrand());
-            itemResponse.setPrice(item.getProduct().getPrice());
+            itemResponse.setPrice(resolveHistoricalUnitPrice(item));
             itemResponse.setQuantity(item.getQuantity());
             itemResponse.setAmount(item.getAmount());
             total = total.add(item.getAmount());
@@ -256,10 +400,16 @@ public class SalesService {
         response.setProductName(salesItem.getProduct().getName());
         response.setCategory(salesItem.getProduct().getCategory());
         response.setBrand(salesItem.getProduct().getBrand());
-        response.setPrice(salesItem.getProduct().getPrice());
+        response.setPrice(resolveHistoricalUnitPrice(salesItem));
         response.setAmount(salesItem.getAmount());
         response.setQuantity(salesItem.getQuantity());
         return response;
+    }
+
+    private BigDecimal resolveHistoricalUnitPrice(SalesItem item) {
+        return item.getUnitPrice() != null
+                ? item.getUnitPrice()
+                : item.getProduct().getPrice();
     }
 
     private BigDecimal calculateAmount(BigDecimal price, int quantity) {
