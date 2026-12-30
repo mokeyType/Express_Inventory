@@ -20,7 +20,7 @@ function TooltipContent({ className, sideOffset = 6, ref, ...props }) {
         ref={ref}
         sideOffset={sideOffset}
         className={cn(
-          'z-50 overflow-hidden rounded-sm border border-border bg-foreground px-2.5 py-1.5',
+          'z-[60] overflow-hidden rounded-sm border border-border bg-foreground px-2.5 py-1.5',
           'text-[12px] font-medium text-surface shadow-popover',
           className,
         )}

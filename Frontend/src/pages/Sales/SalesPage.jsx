@@ -580,7 +580,7 @@ function SalesPage() {
           />
           <DialogPrimitive.Content
             aria-describedby={undefined}
-            className="fixed inset-x-0 bottom-0 z-50 flex h-[85vh] flex-col overflow-hidden rounded-t-md border-t border-border bg-surface text-foreground shadow-dialog focus:outline-none lg:hidden"
+            className="fixed inset-x-0 bottom-0 z-[55] flex h-[85vh] flex-col overflow-hidden rounded-t-md border-t border-border bg-surface text-foreground shadow-dialog focus:outline-none lg:hidden"
           >
             <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3.5">
               <div className="flex items-baseline gap-2">

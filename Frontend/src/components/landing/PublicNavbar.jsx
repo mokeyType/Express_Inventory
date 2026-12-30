@@ -137,7 +137,7 @@ function PublicNavbar() {
           <DialogPrimitive.Overlay className="ei-mobile-overlay fixed inset-0 z-50 bg-overlay md:hidden" />
           <DialogPrimitive.Content
             aria-describedby={undefined}
-            className="ei-mobile-sheet fixed inset-x-0 top-0 z-50 border-b border-border bg-surface p-4 shadow-dialog focus:outline-none md:hidden"
+            className="ei-mobile-sheet fixed inset-x-0 top-0 z-[55] border-b border-border bg-surface p-4 shadow-dialog focus:outline-none md:hidden"
           >
             <div className="flex items-center justify-between border-b border-border pb-3">
               <DialogPrimitive.Title className="flex items-center gap-2.5 text-[15px] font-semibold text-foreground">

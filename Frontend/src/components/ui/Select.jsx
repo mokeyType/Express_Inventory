@@ -46,7 +46,7 @@ function SelectContent({ className, children, position = 'popper', ref, ...props
         ref={ref}
         position={position}
         className={cn(
-          'relative z-50 max-h-72 min-w-[8rem] overflow-hidden rounded-md border border-border',
+          'relative z-[60] max-h-72 min-w-[8rem] overflow-hidden rounded-md border border-border',
           'bg-surface text-foreground shadow-popover',
           position === 'popper' && 'translate-y-1',
           className,

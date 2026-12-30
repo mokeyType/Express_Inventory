@@ -88,12 +88,6 @@ function ProductForm({ open, product, onSubmit, onClose, isSubmitting = false })
       }}
     >
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay
-          className={cn(
-            'fixed inset-0 z-50 bg-overlay',
-            'ei-transition data-[state=closed]:opacity-0 data-[state=open]:opacity-100',
-          )}
-        />
         {open && (
           <ProductDrawerContent
             key={formKey}
@@ -178,25 +172,32 @@ function ProductDrawerContent({ product, onSubmit, onClose, isSubmitting }) {
   }
 
   return (
-    <DialogPrimitive.Content
-      onEscapeKeyDown={(event) => {
-        if (isSubmitting || isDirty) {
-          event.preventDefault()
-          requestClose()
-        }
-      }}
-      onPointerDownOutside={(event) => {
-        if (isSubmitting || isDirty) {
-          event.preventDefault()
-          requestClose()
-        }
-      }}
-      className={cn(
-        'fixed inset-y-0 right-0 z-50 flex w-full flex-col sm:w-[440px]',
-        'border-l border-border bg-surface text-foreground shadow-dialog',
-        'focus:outline-none',
-      )}
-    >
+    <>
+      <DialogPrimitive.Overlay
+        className={cn(
+          'fixed inset-0 z-50 bg-overlay',
+          'ei-transition data-[state=closed]:opacity-0 data-[state=open]:opacity-100',
+        )}
+      />
+      <DialogPrimitive.Content
+        onEscapeKeyDown={(event) => {
+          if (isSubmitting || isDirty) {
+            event.preventDefault()
+            requestClose()
+          }
+        }}
+        onPointerDownOutside={(event) => {
+          if (isSubmitting || isDirty) {
+            event.preventDefault()
+            requestClose()
+          }
+        }}
+        className={cn(
+          'fixed inset-y-0 right-0 z-[55] flex w-full flex-col sm:w-[440px]',
+          'border-l border-border bg-surface text-foreground shadow-dialog',
+          'focus:outline-none',
+        )}
+      >
       {/* Drawer header */}
       <div className="flex shrink-0 items-start justify-between gap-4 border-b border-border px-6 py-4">
         <div className="flex flex-col gap-0.5">
@@ -350,7 +351,8 @@ function ProductDrawerContent({ product, onSubmit, onClose, isSubmitting }) {
           </span>
         </Button>
       </div>
-    </DialogPrimitive.Content>
+      </DialogPrimitive.Content>
+    </>
   )
 }
 

@@ -25,7 +25,7 @@ function MobileSidebar({ open, onOpenChange }) {
         <DialogPrimitive.Content
           aria-describedby={undefined}
           className={cn(
-            'fixed inset-y-0 left-0 z-50 flex w-[272px] max-w-[85vw] flex-col lg:hidden',
+            'fixed inset-y-0 left-0 z-[55] flex w-[272px] max-w-[85vw] flex-col lg:hidden',
             'border-r border-border bg-surface text-foreground shadow-dialog',
             'focus:outline-none',
           )}
