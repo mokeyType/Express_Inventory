@@ -33,16 +33,16 @@ function ProductPreview({
           <span className="w-10 shrink-0" aria-hidden="true" />
         </div>
 
-        {/* Fixed 16:10 aspect ratio prevents layout shift */}
-        <div className="relative aspect-[16/10] w-full bg-canvas">
+        {/* Exact captured aspect ratio (1600x782) prevents cropping and layout shift */}
+        <div className="relative aspect-[1600/782] w-full bg-canvas">
           {!imageError ? (
             <img
               src={src}
               alt={alt}
               loading={eager ? 'eager' : 'lazy'}
               decoding="async"
-              width={1280}
-              height={800}
+              width={1600}
+              height={782}
               onError={() => setImageError(true)}
               className="h-full w-full object-cover object-top"
             />

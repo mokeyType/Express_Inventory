@@ -6,7 +6,7 @@ const showcaseItems = [
     title: "Know what's in stock.",
     description:
       'Organize your products, update stock quantities and identify items that need attention. Search by name, filter by category and spot low-stock or out-of-stock products quickly.',
-    src: '/screenshots/products-preview.webp',
+    src: '/screenshots/products-preview.png',
     alt: 'ExpressInventory Products page displaying searchable inventory table and stock status badges',
     caption: 'ExpressInventory — Products',
     featureLabel: 'Products & inventory preview',
@@ -15,7 +15,7 @@ const showcaseItems = [
     title: 'Record sales without the extra steps.',
     description:
       'Find products, adjust quantities and complete a sale from a single workspace. Review totals live and keep stock quantities aligned when each sale is recorded.',
-    src: '/screenshots/sales-preview.webp',
+    src: '/screenshots/sales-preview.png',
     alt: 'ExpressInventory New sale POS workspace with searchable product catalog and current sale panel',
     caption: 'ExpressInventory — New sale',
     featureLabel: 'Sales workspace preview',
@@ -24,7 +24,7 @@ const showcaseItems = [
     title: 'Understand how your business is performing.',
     description:
       'Review recorded sales revenue, track daily activity and monitor low-stock alerts across the date range you choose — with full transaction history when you need details.',
-    src: '/screenshots/dashboard-preview.webp',
+    src: '/screenshots/dashboard-preview.png',
     alt: 'ExpressInventory Overview dashboard displaying recorded revenue chart and recent sales history',
     caption: 'ExpressInventory — Overview',
     featureLabel: 'Dashboard & analytics preview',

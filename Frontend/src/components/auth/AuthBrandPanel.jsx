@@ -30,7 +30,7 @@ function AuthBrandPanel() {
         </div>
 
         <ProductPreview
-          src="/screenshots/dashboard-preview.webp"
+          src="/screenshots/dashboard-preview.png"
           alt="ExpressInventory Overview dashboard preview"
           caption="ExpressInventory — Overview"
           featureLabel="Overview dashboard preview"

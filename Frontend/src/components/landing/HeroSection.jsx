@@ -85,7 +85,7 @@ function HeroSection() {
           }}
         >
           <InteractiveProductPreview
-            src="/screenshots/dashboard-preview.webp"
+            src="/screenshots/dashboard-preview.png"
             alt="ExpressInventory Overview dashboard showing revenue chart, key sales metrics, and low stock alerts"
             caption="ExpressInventory — Overview"
             featureLabel="Overview dashboard preview"
