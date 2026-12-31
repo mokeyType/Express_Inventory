@@ -8,8 +8,12 @@ import TransactionSummary from './TransactionSummary'
 function CurrentSalePanel({
   items,
   summary,
+  paymentMethod,
+  upiEnabled,
+  onPaymentMethodChange,
   error,
   errorUncertain = false,
+  conflicts = null,
   canSubmit,
   isSubmitting = false,
   onQuantityChange,
@@ -55,8 +59,12 @@ function CurrentSalePanel({
 
       <TransactionSummary
         summary={summary}
+        paymentMethod={paymentMethod}
+        upiEnabled={upiEnabled}
+        onPaymentMethodChange={onPaymentMethodChange}
         error={error}
         errorUncertain={errorUncertain}
+        conflicts={conflicts}
         canSubmit={canSubmit}
         isSubmitting={isSubmitting}
         hasItems={items.length > 0}

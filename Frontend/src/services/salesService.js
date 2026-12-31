@@ -16,6 +16,42 @@ const getAllSales = async (params = {}, { signal } = {}) => {
   }
 }
 
+const getSalesByStatus = async (params = {}, { signal } = {}) => {
+  try {
+    const response = await api.get('/sales', { params, signal })
+    return response.data
+  } catch (error) {
+    if (isAbortError(error)) throw error
+    throw new Error(getNormalizedErrorMessage(error, 'Unable to load sales.'), {
+      cause: error,
+    })
+  }
+}
+
+const getPendingSales = async (params = {}, { signal } = {}) => {
+  try {
+    const response = await api.get('/sales/pending', { params, signal })
+    return response.data
+  } catch (error) {
+    if (isAbortError(error)) throw error
+    throw new Error(getNormalizedErrorMessage(error, 'Unable to load pending sales.'), {
+      cause: error,
+    })
+  }
+}
+
+const getPendingSummary = async ({ signal } = {}) => {
+  try {
+    const response = await api.get('/sales/pending/summary', { signal })
+    return response.data
+  } catch (error) {
+    if (isAbortError(error)) throw error
+    throw new Error(getNormalizedErrorMessage(error, 'Unable to load pending summary.'), {
+      cause: error,
+    })
+  }
+}
+
 const getSaleById = async (id, { signal } = {}) => {
   try {
     const response = await api.get(`/sales/${id}`, { signal })
@@ -28,17 +64,54 @@ const getSaleById = async (id, { signal } = {}) => {
   }
 }
 
-const createSale = async (saleData, { idempotencyKey } = {}) => {
+const initiateSale = async (payload, { idempotencyKey } = {}) => {
   try {
-    const config = idempotencyKey
-      ? { headers: { 'Idempotency-Key': idempotencyKey } }
-      : undefined
-    const response = await api.post('/sales/create', saleData, config)
+    const headers = idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined
+    const response = await api.post('/sales/initiate', payload, { headers })
     return response.data
   } catch (error) {
-    throw new Error(getNormalizedErrorMessage(error, 'Unable to record sale. Please try again.'), {
-      cause: error,
-    })
+    const wrapped = new Error(
+      getNormalizedErrorMessage(error, 'Unable to initiate sale. Please try again.'),
+      { cause: error },
+    )
+    wrapped.conflicts = error?.response?.data?.conflicts ?? null
+    throw wrapped
+  }
+}
+
+const confirmSale = async (saleId, payload) => {
+  try {
+    const response = await api.post(`/sales/${saleId}/confirm`, payload)
+    return response.data
+  } catch (error) {
+    throw new Error(
+      getNormalizedErrorMessage(error, 'Unable to confirm payment. Please try again.'),
+      { cause: error },
+    )
+  }
+}
+
+const cancelSale = async (saleId) => {
+  try {
+    const response = await api.post(`/sales/${saleId}/cancel`)
+    return response.data
+  } catch (error) {
+    throw new Error(
+      getNormalizedErrorMessage(error, 'Unable to cancel sale. Please try again.'),
+      { cause: error },
+    )
+  }
+}
+
+const switchPaymentMethod = async (saleId, payload) => {
+  try {
+    const response = await api.patch(`/sales/${saleId}/payment-method`, payload)
+    return response.data
+  } catch (error) {
+    throw new Error(
+      getNormalizedErrorMessage(error, 'Unable to change payment method.'),
+      { cause: error },
+    )
   }
 }
 
@@ -130,8 +203,14 @@ export { isAbortError }
 
 export const salesService = {
   getAllSales,
+  getSalesByStatus,
+  getPendingSales,
+  getPendingSummary,
   getSaleById,
-  createSale,
+  initiateSale,
+  confirmSale,
+  cancelSale,
+  switchPaymentMethod,
   getSalesByDate,
   getSalesByProduct,
   getSalesByDateRange,

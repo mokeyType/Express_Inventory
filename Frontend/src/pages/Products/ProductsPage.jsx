@@ -8,11 +8,11 @@ import ProductTable from '@/components/products/ProductTable'
 import ProductCard from '@/components/products/ProductCard'
 import ProductsTableSkeleton from '@/components/products/ProductsTableSkeleton'
 import ProductForm from '@/components/products/ProductForm'
+import ProductReservationsDrawer from '@/components/products/ProductReservationsDrawer'
 import DeleteModal from '@/components/products/DeleteModal'
 import Pagination from '@/components/products/Pagination'
 import {
   LOW_STOCK_THRESHOLD,
-  OUT_OF_STOCK_MIN,
   isAbortError,
   productService,
 } from '@/services/productService'
@@ -48,8 +48,10 @@ function ProductsPage() {
     total: null,
     lowStock: null,
     outOfStock: null,
+    fullyReserved: null,
   })
   const [summaryLoading, setSummaryLoading] = useState(true)
+  const [reservationsProduct, setReservationsProduct] = useState(null)
 
   // Categories observed from real backend responses (backend has no /categories endpoint)
   const [knownCategories, setKnownCategories] = useState([])
@@ -95,7 +97,7 @@ function ProductsPage() {
         }
       } catch (error) {
         if (!isAbortError(error) && active) {
-          setSummary({ total: null, lowStock: null, outOfStock: null })
+          setSummary({ total: null, lowStock: null, outOfStock: null, fullyReserved: null })
         }
       } finally {
         if (active) {
@@ -135,8 +137,12 @@ function ProductsPage() {
           result = await productService.getLowStockProductsPage(LOW_STOCK_THRESHOLD, params, {
             signal: controller.signal,
           })
+        } else if (stockView === 'reserved') {
+          result = await productService.getFullyReservedProductsPage(params, {
+            signal: controller.signal,
+          })
         } else if (stockView === 'out') {
-          result = await productService.getLowStockProductsPage(OUT_OF_STOCK_MIN, params, {
+          result = await productService.getOutOfStockProductsPage(params, {
             signal: controller.signal,
           })
         } else {
@@ -453,6 +459,7 @@ function ProductsPage() {
               onSortChange={handleSortChange}
               onEdit={handleOpenEditDrawer}
               onDelete={handleOpenDeleteDialog}
+              onViewReservations={setReservationsProduct}
               isRefreshing={isRefreshing}
               disabled={isSavingProduct || isDeletingProduct}
             />
@@ -465,6 +472,7 @@ function ProductsPage() {
                   product={product}
                   onEdit={handleOpenEditDrawer}
                   onDelete={handleOpenDeleteDialog}
+                  onViewReservations={setReservationsProduct}
                   disabled={isSavingProduct || isDeletingProduct}
                 />
               ))}
@@ -503,6 +511,12 @@ function ProductsPage() {
         error={deleteError}
         onCancel={handleCancelDelete}
         onConfirm={handleConfirmDelete}
+      />
+
+      {/* Active reservations drawer */}
+      <ProductReservationsDrawer
+        product={reservationsProduct}
+        onClose={() => setReservationsProduct(null)}
       />
     </div>
   )

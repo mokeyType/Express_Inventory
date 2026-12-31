@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ArrowRight, Clock } from 'lucide-react'
+import { Button } from '@/components/ui'
+import { usePendingSales } from '@/context/usePendingSales'
+import { formatCurrency } from '@/lib/formatters'
 import { LOW_STOCK_THRESHOLD, productService } from '@/services/productService'
 import { isAbortError, salesService } from '@/services/salesService'
 import { useDelayedFlag } from '@/lib/useDelayedFlag'
@@ -49,6 +54,7 @@ function groupProductSaleItems(items) {
 }
 
 function DashboardPage() {
+  const { summary: pendingSummary } = usePendingSales()
   // Global overview date range (local timezone, never UTC-shifted)
   const initialRange = useMemo(() => getPresetRange(DEFAULT_PRESET), [])
   const [preset, setPreset] = useState(DEFAULT_PRESET)
@@ -117,7 +123,7 @@ function DashboardPage() {
           productService.getInventorySummary({ signal: controller.signal }),
           productService.getLowStockProductsPage(
             LOW_STOCK_THRESHOLD,
-            { page: 0, size: LOW_STOCK_PREVIEW_SIZE, sortBy: 'stock' },
+            { page: 0, size: LOW_STOCK_PREVIEW_SIZE, sortBy: 'availableStock' },
             { signal: controller.signal },
           ),
         ])
@@ -446,6 +452,46 @@ function DashboardPage() {
         onPresetChange={handlePresetChange}
         onCustomDateChange={handleCustomDateChange}
       />
+
+      {pendingSummary.pendingCount > 0 && (
+        <div
+          role="status"
+          className={
+            pendingSummary.overdueCount > 0
+              ? 'flex flex-col gap-3 rounded-md border border-error-border bg-error-subtle px-4 py-3 sm:flex-row sm:items-center sm:justify-between'
+              : 'flex flex-col gap-3 rounded-md border border-warning-border bg-warning-subtle px-4 py-3 sm:flex-row sm:items-center sm:justify-between'
+          }
+        >
+          <div className="flex items-start gap-2.5 text-[13px] text-foreground">
+            <Clock
+              className={
+                pendingSummary.overdueCount > 0
+                  ? 'mt-0.5 h-4 w-4 shrink-0 text-error'
+                  : 'mt-0.5 h-4 w-4 shrink-0 text-warning'
+              }
+              aria-hidden="true"
+            />
+            <span>
+              <strong>
+                {pendingSummary.pendingCount} pending{' '}
+                {pendingSummary.pendingCount === 1 ? 'sale' : 'sales'}
+              </strong>{' '}
+              ({formatCurrency(pendingSummary.pendingAmount, { maximumFractionDigits: 2 })}, not
+              included in revenue) holding reserved stock
+              {pendingSummary.overdueCount > 0
+                ? ` — ${pendingSummary.overdueCount} overdue (> 24h)`
+                : ''}
+              .
+            </span>
+          </div>
+          <Button asChild variant="outline" size="sm" className="self-start bg-surface sm:self-auto">
+            <Link to="/pending-sales">
+              <span>Review pending</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </Button>
+        </div>
+      )}
 
       {isSlowLoad && (
         <div

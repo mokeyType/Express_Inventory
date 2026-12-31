@@ -9,7 +9,9 @@ import { cn } from '@/lib/utils'
  * current cart quantity (if added), and an accessible add button.
  */
 function ProductCatalogItem({ product, selectedQuantity = 0, onAdd, disabled = false }) {
-  const availableStock = Number(product.stock ?? 0)
+  const availableStock = Number(product.availableStock ?? product.stock ?? 0)
+  const reservedStock = Number(product.reservedStock ?? 0)
+  const isFullyReserved = availableStock <= 0 && reservedStock > 0
   const isOutOfStock = availableStock <= 0
   const isLowStock = availableStock > 0 && availableStock < LOW_STOCK_THRESHOLD
   const isMaxReached = !isOutOfStock && selectedQuantity >= availableStock
@@ -56,14 +58,20 @@ function ProductCatalogItem({ product, selectedQuantity = 0, onAdd, disabled = f
           <span
             className={cn(
               'font-medium tabular-nums',
-              isOutOfStock
-                ? 'text-error'
-                : isLowStock
-                  ? 'text-warning'
-                  : 'text-success',
+              isFullyReserved
+                ? 'text-warning'
+                : isOutOfStock
+                  ? 'text-error'
+                  : isLowStock
+                    ? 'text-warning'
+                    : 'text-success',
             )}
           >
-            {isOutOfStock ? 'Out of stock' : `${availableStock} in stock`}
+            {isFullyReserved
+              ? `Fully reserved (${reservedStock})`
+              : isOutOfStock
+                ? 'Out of stock'
+                : `${availableStock} available${reservedStock > 0 ? ` · ${reservedStock} reserved` : ''}`}
           </span>
         </div>
       </div>

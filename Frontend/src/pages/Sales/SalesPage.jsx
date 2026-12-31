@@ -1,22 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { Calendar, Clock, ShoppingCart, X } from 'lucide-react'
 import { Button, Input } from '@/components/ui'
 import { formatCurrency } from '@/lib/formatters'
 import { isAbortError, productService } from '@/services/productService'
+import { paymentSettingsService } from '@/services/paymentSettingsService'
 import { salesService } from '@/services/salesService'
+import { usePendingSales } from '@/context/usePendingSales'
 import { isUncertainOutcome } from '@/lib/errors'
 import { useDelayedFlag } from '@/lib/useDelayedFlag'
 import { cn } from '@/lib/utils'
 import ProductCatalog from '@/components/sales/ProductCatalog'
 import CurrentSalePanel from '@/components/sales/CurrentSalePanel'
 import ClearSaleDialog from '@/components/sales/ClearSaleDialog'
-import SaleSuccessDialog from '@/components/sales/SaleSuccessDialog'
 import {
   calculateSaleSummary,
   getLocalDateString,
   getLocalTimeInputString,
-  toApiTimeString,
 } from '@/components/sales/posUtils'
 
 const CATALOG_PAGE_SIZE = 10
@@ -30,11 +31,18 @@ function generateIdempotencyKey() {
 }
 
 function SalesPage() {
-  // Sale date/time (local defaults, preserved for recording earlier sales)
+  const navigate = useNavigate()
+  const { refreshSummary } = usePendingSales()
+
+  // Sale date/time (informational preview defaults)
   const todayLocal = getLocalDateString()
   const [saleDate, setSaleDate] = useState(todayLocal)
   const [saleTime, setSaleTime] = useState(() => getLocalTimeInputString())
-  const [timeManuallyEdited, setTimeManuallyEdited] = useState(false)
+  const [, setTimeManuallyEdited] = useState(false)
+
+  // Payment method state (loaded from /payment-settings)
+  const [paymentMethod, setPaymentMethod] = useState('CASH')
+  const [upiEnabled, setUpiEnabled] = useState(false)
 
   // Server-side catalog state
   const [searchInput, setSearchInput] = useState('')
@@ -58,10 +66,24 @@ function SalesPage() {
   const [selectedProducts, setSelectedProducts] = useState([])
   const [submitError, setSubmitError] = useState('')
   const [submitErrorUncertain, setSubmitErrorUncertain] = useState(false)
+  const [stockConflicts, setStockConflicts] = useState(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [clearDialogOpen, setClearDialogOpen] = useState(false)
   const [mobileCartOpen, setMobileCartOpen] = useState(false)
-  const [completedSale, setCompletedSale] = useState(null)
+
+  // Load shopkeeper UPI payment availability once on mount
+  useEffect(() => {
+    const controller = new AbortController()
+    paymentSettingsService
+      .getSettings({ signal: controller.signal })
+      .then((settings) => {
+        setUpiEnabled(Boolean(settings?.upiEnabled && settings?.configured))
+      })
+      .catch(() => {
+        setUpiEnabled(false)
+      })
+    return () => controller.abort()
+  }, [])
 
   // Synchronous guards against stale catalog responses and duplicate sale submissions
   const catalogRequestIdRef = useRef(0)
@@ -325,20 +347,14 @@ function SalesPage() {
   const handleCompleteSale = async () => {
     if (submittingRef.current || !canSubmit) return
 
-    const currentMaxDate = getLocalDateString()
-    if (!saleDate || saleDate > currentMaxDate) {
-      setSubmitError('Please select today or an earlier sale date.')
-      return
-    }
-
     const cartItems = selectedProducts.map((item) => ({
       productId: item.productId,
       quantity: Number(item.quantity),
     }))
+    const sortedKeyItems = [...cartItems].sort((a, b) => a.productId - b.productId)
     const payloadFingerprint = JSON.stringify({
-      saleDate,
-      saleTime: timeManuallyEdited ? toApiTimeString(saleTime) : null,
-      items: cartItems,
+      paymentMethod,
+      items: sortedKeyItems,
     })
     if (
       pendingSubmissionRef.current.fingerprint !== payloadFingerprint ||
@@ -347,95 +363,75 @@ function SalesPage() {
       pendingSubmissionRef.current = {
         fingerprint: payloadFingerprint,
         key: generateIdempotencyKey(),
-        saleTime: timeManuallyEdited ? toApiTimeString(saleTime) : toApiTimeString(null),
+        saleTime: null,
       }
     }
     const idempotencyKey = pendingSubmissionRef.current.key
     const requestPayload = {
-      saleDate,
-      saleTime: pendingSubmissionRef.current.saleTime,
+      paymentMethod,
       items: cartItems,
-    }
-
-    const snapshotSummary = {
-      uniqueProducts: summary.uniqueProducts,
-      totalQuantity: summary.totalQuantity,
-      totalAmount: summary.totalAmount,
-      saleDate,
-      saleTime: requestPayload.saleTime,
     }
 
     submittingRef.current = true
     setIsSubmitting(true)
     setSubmitError('')
     setSubmitErrorUncertain(false)
+    setStockConflicts(null)
 
     try {
-      const response = await salesService.createSale(requestPayload, { idempotencyKey })
-      pendingSubmissionRef.current = { fingerprint: null, key: null }
-
-      setCompletedSale({
-        saleId: response?.saleId ?? null,
-        totalAmount:
-          response?.totalAmount != null ? Number(response.totalAmount) : snapshotSummary.totalAmount,
-        uniqueProducts: response?.itemCount || snapshotSummary.uniqueProducts,
-        totalQuantity: snapshotSummary.totalQuantity,
-        saleDate: response?.saleDate || snapshotSummary.saleDate,
-        saleTime: response?.saleTime || snapshotSummary.saleTime,
-      })
-
+      const response = await salesService.initiateSale(requestPayload, { idempotencyKey })
+      pendingSubmissionRef.current = { fingerprint: null, key: null, saleTime: null }
       setSelectedProducts([])
       setMobileCartOpen(false)
-      setSaleDate(getLocalDateString())
-      setSaleTime(getLocalTimeInputString())
-      setTimeManuallyEdited(false)
-      refreshCatalog()
+      refreshSummary()
+      // Only navigate to payment/QR screen AFTER reservation transaction commits.
+      navigate(`/sales/${response.saleId}/payment`, { replace: true })
     } catch (error) {
       const status = error?.cause?.response?.status
       const message = error?.message || ''
+      const serverConflicts = Array.isArray(error?.conflicts) ? error.conflicts : null
 
       if (isUncertainOutcome(error)) {
-        // Uncertain outcome: keep idempotency key and never auto-retry to avoid duplicate sales
+        // Keep idempotency key intact so retry recovers the same pending sale safely.
         setSubmitErrorUncertain(true)
         setSubmitError(
-          'Your selected products have been preserved. Check your sales history before attempting to record this sale again.',
+          'Your selected products and idempotency key have been preserved. Check Pending sales before retrying.',
         )
-      } else if (status === 400) {
-        pendingSubmissionRef.current = { fingerprint: null, key: null }
-        setSubmitErrorUncertain(false)
-        setSubmitError(
-          message || 'Some products no longer have enough stock. Review quantities and try again.',
-        )
-        await refreshCartStock(selectedProducts)
-        refreshCatalog()
       } else if (status === 409) {
-        pendingSubmissionRef.current = { fingerprint: null, key: null }
+        // Definitive rollback (insufficient stock / idempotency conflict): preserve cart & use fresh key on retry.
+        pendingSubmissionRef.current = { fingerprint: null, key: null, saleTime: null }
         setSubmitErrorUncertain(false)
+        setStockConflicts(serverConflicts)
         setSubmitError(
-          message || 'This sale conflicted with another update. Stock has been refreshed — please try again.',
+          message || 'Some products no longer have enough available stock. Adjust quantities and try again.',
         )
-        await refreshCartStock(selectedProducts)
+        if (serverConflicts && serverConflicts.length > 0) {
+          const byId = new Map(serverConflicts.map((c) => [c.productId, c.availableQuantity]))
+          setSelectedProducts((current) =>
+            current.map((item) =>
+              byId.has(item.productId)
+                ? { ...item, stock: byId.get(item.productId), availableStock: byId.get(item.productId) }
+                : item,
+            ),
+          )
+        } else {
+          await refreshCartStock(selectedProducts)
+        }
         refreshCatalog()
-      } else if (status === 404) {
-        pendingSubmissionRef.current = { fingerprint: null, key: null }
+      } else if (status === 400 || status === 404) {
+        pendingSubmissionRef.current = { fingerprint: null, key: null, saleTime: null }
         setSubmitErrorUncertain(false)
-        setSubmitError(
-          message || 'One or more products are no longer available. Review your sale and try again.',
-        )
+        setSubmitError(message || 'Review your selected products and payment method and try again.')
         refreshCatalog()
       } else {
-        pendingSubmissionRef.current = { fingerprint: null, key: null }
+        pendingSubmissionRef.current = { fingerprint: null, key: null, saleTime: null }
         setSubmitErrorUncertain(false)
-        setSubmitError(message || 'Unable to record this sale. Please try again.')
+        setSubmitError(message || 'Unable to initiate this sale. Please try again.')
       }
     } finally {
       submittingRef.current = false
       setIsSubmitting(false)
     }
-  }
-
-  const handleCreateAnother = () => {
-    setCompletedSale(null)
   }
 
   const hasActiveFilters = Boolean(searchInput.trim() || category)
@@ -540,8 +536,12 @@ function SalesPage() {
           <CurrentSalePanel
             items={selectedProducts}
             summary={summary}
+            paymentMethod={paymentMethod}
+            upiEnabled={upiEnabled}
+            onPaymentMethodChange={setPaymentMethod}
             error={submitError}
             errorUncertain={submitErrorUncertain}
+            conflicts={stockConflicts}
             canSubmit={canSubmit}
             isSubmitting={isSubmitting}
             onQuantityChange={handleQuantityChange}
@@ -603,8 +603,12 @@ function SalesPage() {
               <CurrentSalePanel
                 items={selectedProducts}
                 summary={summary}
+                paymentMethod={paymentMethod}
+                upiEnabled={upiEnabled}
+                onPaymentMethodChange={setPaymentMethod}
                 error={submitError}
                 errorUncertain={submitErrorUncertain}
+                conflicts={stockConflicts}
                 canSubmit={canSubmit}
                 isSubmitting={isSubmitting}
                 showHeader={false}
@@ -624,12 +628,6 @@ function SalesPage() {
         itemCount={selectedProducts.length}
         onCancel={() => setClearDialogOpen(false)}
         onConfirm={handleConfirmClearSale}
-      />
-
-      {/* Post-sale success confirmation */}
-      <SaleSuccessDialog
-        sale={completedSale}
-        onCreateAnother={handleCreateAnother}
       />
     </div>
   )

@@ -2,6 +2,7 @@ package com.example.practice.service;
 
 import com.example.practice.Entity.Product;
 import com.example.practice.Entity.Sale;
+import com.example.practice.Entity.SaleStatus;
 import com.example.practice.Entity.SalesItem;
 import com.example.practice.Entity.User;
 import com.example.practice.Repo.ProductRepo;
@@ -62,6 +63,7 @@ class ProductSoftDeleteIntegrationTest {
 
         Sale sale = new Sale(LocalDate.now());
         sale.setOwner(owner);
+        sale.setStatus(SaleStatus.COMPLETED);
         SalesItem item = new SalesItem(sale, product, 1, new BigDecimal("50.00"));
         sale.setItems(List.of(item));
         saleRepo.saveAndFlush(sale);
@@ -75,7 +77,8 @@ class ProductSoftDeleteIntegrationTest {
                 product.getProductId(), owner)).isEmpty();
         assertThat(productRepo.findByProductIdAndOwner(product.getProductId(), owner))
                 .isPresent();
-        assertThat(saleItemRepo.findByProduct_ProductId(product.getProductId()))
+        assertThat(saleItemRepo.findByProduct_ProductIdAndSale_Status(
+                product.getProductId(), SaleStatus.COMPLETED))
                 .hasSize(1);
     }
 }

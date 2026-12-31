@@ -20,11 +20,16 @@ function toInitialFormState(product) {
     category: String(product.category ?? ''),
     brand: String(product.brand ?? ''),
     price: product.price !== null && product.price !== undefined ? String(product.price) : '',
-    stock: product.stock !== null && product.stock !== undefined ? String(product.stock) : '',
+    stock:
+      product.physicalStock !== null && product.physicalStock !== undefined
+        ? String(product.physicalStock)
+        : product.stock !== null && product.stock !== undefined
+          ? String(product.stock)
+          : '',
   }
 }
 
-function validateProduct(formData) {
+function validateProduct(formData, reservedStock = 0) {
   const errors = {}
   const name = formData.name.trim()
   const category = formData.category.trim()
@@ -66,6 +71,8 @@ function validateProduct(formData) {
     errors.stock = 'Stock quantity must be a whole number.'
   } else if (stock < 0) {
     errors.stock = 'Stock quantity cannot be negative.'
+  } else if (stock < reservedStock) {
+    errors.stock = `Physical stock cannot be less than reserved stock (${reservedStock}).`
   }
 
   return errors
@@ -104,6 +111,7 @@ function ProductForm({ open, product, onSubmit, onClose, isSubmitting = false })
 
 function ProductDrawerContent({ product, onSubmit, onClose, isSubmitting }) {
   const isEditing = Boolean(product)
+  const reservedStock = isEditing ? Number(product?.reservedStock ?? 0) : 0
   const initialState = useMemo(() => toInitialFormState(product), [product])
   const [formData, setFormData] = useState(initialState)
   const [errors, setErrors] = useState({})
@@ -147,7 +155,7 @@ function ProductDrawerContent({ product, onSubmit, onClose, isSubmitting }) {
     event.preventDefault()
     if (isSubmitting) return
 
-    const nextErrors = validateProduct(formData)
+    const nextErrors = validateProduct(formData, reservedStock)
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors)
       return
@@ -164,7 +172,7 @@ function ProductDrawerContent({ product, onSubmit, onClose, isSubmitting }) {
         category: formData.category.trim(),
         brand: formData.brand.trim(),
         price: Number(formData.price),
-        stock: Number(formData.stock),
+        physicalStock: Number(formData.stock),
       })
     } catch (error) {
       setApiError(error?.message || 'Unable to save product. Please try again.')
@@ -316,11 +324,11 @@ function ProductDrawerContent({ product, onSubmit, onClose, isSubmitting }) {
             className="tabular-nums"
           />
           <FormField
-            label="Stock quantity"
+            label={isEditing ? 'Physical stock quantity' : 'Initial stock quantity'}
             name="stock"
             type="number"
             required
-            min="0"
+            min={String(reservedStock)}
             step="1"
             inputMode="numeric"
             value={formData.stock}
@@ -331,6 +339,12 @@ function ProductDrawerContent({ product, onSubmit, onClose, isSubmitting }) {
             className="tabular-nums"
           />
         </div>
+        {isEditing && reservedStock > 0 && (
+          <p className="rounded-sm border border-warning-border bg-warning-subtle px-3 py-2 text-[12px] text-foreground tabular-nums">
+            Currently reserved: <strong>{reservedStock}</strong>. Available stock updates
+            automatically to physical − reserved.
+          </p>
+        )}
       </form>
 
       {/* Drawer footer */}

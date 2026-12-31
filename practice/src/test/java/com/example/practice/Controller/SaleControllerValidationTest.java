@@ -37,18 +37,22 @@ class SaleControllerValidationTest {
     }
 
     @Test
-    void createSaleRejectsFutureDate() throws Exception {
-        String requestBody = objectMapper.writeValueAsString(new SalePayload(
-                LocalDate.now().plusDays(1),
-                List.of(new SaleItemPayload(1, 2))
-        ));
-
+    void retiredCreateSaleEndpointReturnsGone() throws Exception {
         mockMvc.perform(post("/sales/create")
                         .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isGone());
+    }
+
+    @Test
+    void initiateSaleRejectsEmptyItems() throws Exception {
+        String requestBody = objectMapper.writeValueAsString(new InitiatePayload("CASH", List.of()));
+
+        mockMvc.perform(post("/sales/initiate")
+                        .header("Idempotency-Key", "test-key")
+                        .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message")
-                        .value("saleDate: Sale date cannot be in the future"));
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -66,9 +70,6 @@ class SaleControllerValidationTest {
                         .value("Start date cannot be after end date"));
     }
 
-    private record SalePayload(LocalDate saleDate, List<SaleItemPayload> items) {
-    }
-
-    private record SaleItemPayload(Integer productId, Integer quantity) {
-    }
+    private record InitiatePayload(String paymentMethod, List<SaleItemPayload> items) {}
+    private record SaleItemPayload(Integer productId, Integer quantity) {}
 }

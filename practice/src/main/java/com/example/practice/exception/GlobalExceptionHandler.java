@@ -65,6 +65,13 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(403, e.getMessage()));
     }
 
+    @ExceptionHandler(InsufficientStockException.class)
+    public ResponseEntity<ErrorResponse> handleInsufficientStock(InsufficientStockException e) {
+        log.warn("Insufficient stock: {}", e.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ErrorResponse(409, e.getMessage(), e.getConflicts()));
+    }
+
     @ExceptionHandler(ConflictException.class)
     public ResponseEntity<ErrorResponse> handleConflict(ConflictException e) {
         log.warn("Conflict: {}", e.getMessage());

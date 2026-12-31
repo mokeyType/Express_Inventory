@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { LogOut, Monitor, Moon, Sun } from 'lucide-react'
 import { useAuth } from '@/context/useAuth'
 import { useTheme } from '@/context/useTheme'
+import PaymentSettingsCard from '@/components/settings/PaymentSettingsCard'
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui'
 import { cn } from '@/lib/utils'
 
@@ -81,6 +82,9 @@ function UserSettings() {
           </dl>
         </CardContent>
       </Card>
+
+      {/* Payment Settings (Cash & UPI) */}
+      <PaymentSettingsCard />
 
       {/* Theme preference */}
       <Card>

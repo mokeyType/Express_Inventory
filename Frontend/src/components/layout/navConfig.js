@@ -1,8 +1,7 @@
-import { Info, LayoutDashboard, Package, Receipt, Settings } from 'lucide-react'
+import { Clock, CreditCard, Info, LayoutDashboard, Package, Receipt, Settings } from 'lucide-react'
 
 /**
  * Single source of truth for authenticated workspace navigation and breadcrumbs.
- * Only routes and features that currently exist in ExpressInventory are listed.
  */
 export const navGroups = [
   {
@@ -22,6 +21,20 @@ export const navGroups = [
         to: '/products',
         icon: Package,
         isActive: (pathname) => pathname === '/products',
+      },
+      {
+        id: 'pending-sales',
+        label: 'Pending sales',
+        to: '/pending-sales',
+        icon: Clock,
+        isActive: (pathname) => pathname === '/pending-sales',
+      },
+      {
+        id: 'payments',
+        label: 'Payments',
+        to: '/payments',
+        icon: CreditCard,
+        isActive: (pathname) => pathname === '/payments',
       },
       {
         id: 'sales-history',
@@ -59,6 +72,12 @@ export function getBreadcrumbs(pathname, hash) {
     return [
       { label: 'Workspace', to: '/dashboard' },
       { label: 'New sale' },
+    ]
+  }
+  if (/^\/sales\/\d+\/payment$/.test(pathname)) {
+    return [
+      { label: 'Pending sales', to: '/pending-sales' },
+      { label: 'Payment' },
     ]
   }
 

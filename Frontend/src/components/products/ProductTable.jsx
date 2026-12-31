@@ -1,4 +1,4 @@
-import { ArrowUp, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import { ArrowUp, Clock, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -20,23 +20,22 @@ import { getStockStatus } from './stockStatus'
 
 const COLUMNS = [
   { key: 'name', label: 'Product', sortable: true, numeric: false },
-  { key: 'brand', label: 'Brand', sortable: true, numeric: false, className: 'hidden lg:table-cell' },
-  { key: 'category', label: 'Category', sortable: true, numeric: false, className: 'hidden md:table-cell' },
+  { key: 'brand', label: 'Brand', sortable: true, numeric: false, className: 'hidden xl:table-cell' },
+  { key: 'category', label: 'Category', sortable: true, numeric: false, className: 'hidden lg:table-cell' },
   { key: 'price', label: 'Price', sortable: true, numeric: true },
-  { key: 'stock', label: 'Stock', sortable: true, numeric: true },
+  { key: 'availableStock', label: 'Available', sortable: true, numeric: true },
+  { key: 'reservedStock', label: 'Reserved', sortable: true, numeric: true },
+  { key: 'physical', label: 'Physical', sortable: false, numeric: true, className: 'hidden sm:table-cell' },
   { key: 'status', label: 'Status', sortable: false, numeric: false },
 ]
 
-/**
- * Compact operational product table with server-side ascending sort headers,
- * semantic stock status badges, tabular numeric alignment, and row action menus.
- */
 function ProductTable({
   products,
   sortBy,
   onSortChange,
   onEdit,
   onDelete,
+  onViewReservations,
   isRefreshing = false,
   disabled = false,
 }) {
@@ -91,27 +90,30 @@ function ProductTable({
 
         <TableBody>
           {products.map((product) => {
-            const status = getStockStatus(product.stock)
+            const available = product.availableStock ?? product.stock ?? 0
+            const reserved = product.reservedStock ?? 0
+            const physical = product.physicalStock ?? available + reserved
+            const status = getStockStatus(available, reserved)
 
             return (
               <TableRow key={product.productId} className="h-[52px]">
-                <TableCell className="min-w-[200px] max-w-[340px]">
+                <TableCell className="min-w-[190px] max-w-[300px]">
                   <div className="flex flex-col gap-0.5">
                     <span className="truncate text-[13px] font-medium text-foreground">
                       {product.name}
                     </span>
-                    <span className="truncate text-[12px] text-muted-foreground lg:hidden">
+                    <span className="truncate text-[12px] text-muted-foreground xl:hidden">
                       {product.brand}
-                      <span className="md:hidden"> · {product.category}</span>
+                      <span className="lg:hidden"> · {product.category}</span>
                     </span>
                   </div>
                 </TableCell>
 
-                <TableCell className="hidden text-muted-foreground lg:table-cell">
+                <TableCell className="hidden text-muted-foreground xl:table-cell">
                   <span className="truncate">{product.brand}</span>
                 </TableCell>
 
-                <TableCell className="hidden text-muted-foreground md:table-cell">
+                <TableCell className="hidden text-muted-foreground lg:table-cell">
                   <span className="truncate">{product.category}</span>
                 </TableCell>
 
@@ -119,8 +121,26 @@ function ProductTable({
                   {formatCurrency(product.price, { maximumFractionDigits: 2 })}
                 </TableCell>
 
-                <TableCell numeric className="text-foreground">
-                  {product.stock}
+                <TableCell numeric className="font-medium text-foreground">
+                  {available}
+                </TableCell>
+
+                <TableCell numeric>
+                  {reserved > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => onViewReservations?.(product)}
+                      className="inline-flex items-center gap-1 rounded-sm font-medium text-warning hover:underline ei-focus-ring tabular-nums"
+                    >
+                      {reserved}
+                    </button>
+                  ) : (
+                    <span className="text-muted-foreground">0</span>
+                  )}
+                </TableCell>
+
+                <TableCell numeric className="hidden text-muted-foreground sm:table-cell">
+                  {physical}
                 </TableCell>
 
                 <TableCell>
@@ -141,15 +161,25 @@ function ProductTable({
                         <MoreHorizontal className="h-4 w-4" />
                       </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-36">
+                    <DropdownMenuContent align="end" className="w-44">
                       <DropdownMenuItem onSelect={() => onEdit(product)}>
                         <Pencil />
                         <span>Edit</span>
                       </DropdownMenuItem>
+                      {reserved > 0 && (
+                        <DropdownMenuItem onSelect={() => onViewReservations?.(product)}>
+                          <Clock />
+                          <span>View reservations</span>
+                        </DropdownMenuItem>
+                      )}
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem destructive onSelect={() => onDelete(product)}>
+                      <DropdownMenuItem
+                        destructive
+                        disabled={reserved > 0}
+                        onSelect={() => onDelete(product)}
+                      >
                         <Trash2 />
-                        <span>Delete</span>
+                        <span>{reserved > 0 ? 'Delete (reserved)' : 'Delete'}</span>
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>

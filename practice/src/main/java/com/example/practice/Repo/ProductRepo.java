@@ -12,9 +12,12 @@ import java.util.Optional;
 
 public interface ProductRepo extends JpaRepository<Product, Integer> {
 
+    // Note: isDelete = true means ACTIVE (inverted legacy column name preserved for TiDB compatibility).
+
     Page<Product> findByOwnerAndIsDeleteTrue(User owner, Pageable pageable);
 
     Optional<Product> findByProductIdAndOwner(int productId, User owner);
+
     Optional<Product> findByProductIdAndOwnerAndIsDeleteTrue(int productId, User owner);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -22,10 +25,27 @@ public interface ProductRepo extends JpaRepository<Product, Integer> {
 
     boolean existsByProductIdAndOwner(int productId, User owner);
 
-    Page<Product> findByStockLessThanAndOwnerAndIsDeleteTrue(int stock, User owner, Pageable pageable);
+    Page<Product> findByAvailableStockLessThanAndOwnerAndIsDeleteTrue(
+            int availableStock, User owner, Pageable pageable);
+
+    Page<Product> findByAvailableStockEqualsAndReservedStockEqualsAndOwnerAndIsDeleteTrue(
+            int availableStock, int reservedStock, User owner, Pageable pageable);
+
+    Page<Product> findByAvailableStockEqualsAndReservedStockGreaterThanAndOwnerAndIsDeleteTrue(
+            int availableStock, int reservedStock, User owner, Pageable pageable);
 
     Page<Product> findByCategoryAndOwnerAndIsDeleteTrue(String category, User owner, Pageable pageable);
 
     Page<Product> findByNameContainingIgnoreCaseAndOwnerAndIsDeleteTrue(
             String name, User owner, Pageable pageable);
+
+    long countByOwnerAndIsDeleteTrue(User owner);
+
+    long countByAvailableStockLessThanAndOwnerAndIsDeleteTrue(int availableStock, User owner);
+
+    long countByAvailableStockEqualsAndReservedStockEqualsAndOwnerAndIsDeleteTrue(
+            int availableStock, int reservedStock, User owner);
+
+    long countByAvailableStockEqualsAndReservedStockGreaterThanAndOwnerAndIsDeleteTrue(
+            int availableStock, int reservedStock, User owner);
 }

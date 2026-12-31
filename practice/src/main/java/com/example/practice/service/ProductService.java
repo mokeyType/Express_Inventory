@@ -1,9 +1,12 @@
 package com.example.practice.service;
 
 import com.example.practice.Entity.Product;
+import com.example.practice.Entity.SaleStatus;
 import com.example.practice.Entity.User;
 import com.example.practice.Repo.ProductRepo;
+import com.example.practice.Repo.SaleItemRepo;
 import com.example.practice.dto.ProductRequest;
+import com.example.practice.dto.ProductReservationResponse;
 import com.example.practice.dto.ProductResponse;
 import com.example.practice.exception.BadRequestException;
 import com.example.practice.exception.ConflictException;
@@ -21,6 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -28,11 +33,16 @@ import java.util.Set;
 public class ProductService {
 
     private static final Logger log = LoggerFactory.getLogger(ProductService.class);
-    private static final Set<String> ALLOWED_SORT_FIELDS =
-            Set.of("productId", "category", "name", "brand", "price", "stock");
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
+            "productId", "category", "name", "brand", "price",
+            "stock", "availableStock", "reservedStock"
+    );
 
     @Autowired
     private ProductRepo productRepository;
+
+    @Autowired
+    private SaleItemRepo saleItemRepo;
 
     @Autowired
     private AuthUtil authUtil;
@@ -40,13 +50,28 @@ public class ProductService {
     @Transactional
     public ProductResponse addProduct(ProductRequest request) {
         User user = authUtil.getCurrentUser();
-        log.info("Adding product for user: {}", user.getId());
+        Integer initialStock = request.getPhysicalStock() != null
+                ? request.getPhysicalStock()
+                : request.getStock();
 
-        Product product = toEntity(request);
+        if (initialStock == null) {
+            throw new BadRequestException("Stock quantity must not be null");
+        }
+        if (initialStock < 0) {
+            throw new BadRequestException("Stock cannot be negative");
+        }
+
+        Product product = new Product();
+        product.setCategory(normalizeText(request.getCategory()));
+        product.setName(normalizeText(request.getName()));
+        product.setBrand(normalizeText(request.getBrand()));
+        product.setPrice(normalizePrice(request.getPrice()));
+        product.setAvailableStock(initialStock);
+        product.setReservedStock(0);
         product.setOwner(user);
 
         Product saved = productRepository.save(product);
-        log.info("Product saved with id: {}", saved.getProductId());
+        log.info("Product saved with id: {} for user: {}", saved.getProductId(), user.getId());
         return toResponse(saved);
     }
 
@@ -88,9 +113,71 @@ public class ProductService {
         User user = authUtil.getCurrentUser();
         Pageable pageable = buildPageable(page, size, sortBy);
 
-        return productRepository.findByStockLessThanAndOwnerAndIsDeleteTrue(
+        return productRepository.findByAvailableStockLessThanAndOwnerAndIsDeleteTrue(
                         minStock, user, pageable)
                 .map(this::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ProductResponse> getOutOfStockProducts(int page, int size, String sortBy) {
+        User user = authUtil.getCurrentUser();
+        Pageable pageable = buildPageable(page, size, sortBy);
+
+        return productRepository
+                .findByAvailableStockEqualsAndReservedStockEqualsAndOwnerAndIsDeleteTrue(
+                        0, 0, user, pageable)
+                .map(this::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ProductResponse> getFullyReservedProducts(int page, int size, String sortBy) {
+        User user = authUtil.getCurrentUser();
+        Pageable pageable = buildPageable(page, size, sortBy);
+
+        return productRepository
+                .findByAvailableStockEqualsAndReservedStockGreaterThanAndOwnerAndIsDeleteTrue(
+                        0, 0, user, pageable)
+                .map(this::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Long> getInventorySummary(int lowStockThreshold) {
+        User user = authUtil.getCurrentUser();
+        long total = productRepository.countByOwnerAndIsDeleteTrue(user);
+        long lowStock = productRepository
+                .countByAvailableStockLessThanAndOwnerAndIsDeleteTrue(lowStockThreshold, user);
+        long outOfStock = productRepository
+                .countByAvailableStockEqualsAndReservedStockEqualsAndOwnerAndIsDeleteTrue(0, 0, user);
+        long fullyReserved = productRepository
+                .countByAvailableStockEqualsAndReservedStockGreaterThanAndOwnerAndIsDeleteTrue(0, 0, user);
+
+        return Map.of(
+                "total", total,
+                "lowStock", lowStock,
+                "outOfStock", outOfStock,
+                "fullyReserved", fullyReserved
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProductReservationResponse> getProductReservations(int productId) {
+        User user = authUtil.getCurrentUser();
+        Product product = productRepository
+                .findByProductIdAndOwner(productId, user)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Product with id " + productId + " not found"));
+
+        return saleItemRepo
+                .findWithSaleByProductIdAndStatus(product.getProductId(), SaleStatus.PENDING)
+                .stream()
+                .map(item -> new ProductReservationResponse(
+                        item.getSale().getSaleId(),
+                        item.getQuantity(),
+                        item.getAmount(),
+                        item.getSale().getPaymentMethod(),
+                        item.getSale().getCreatedAt()
+                ))
+                .toList();
     }
 
     @Transactional(timeout = 15)
@@ -103,6 +190,15 @@ public class ProductService {
                         "Product with id " + id + " not found"
                 ));
 
+        int reserved = product.getReservedStock() == null ? 0 : product.getReservedStock();
+        if (reserved > 0) {
+            throw new ConflictException(
+                    "Cannot delete '" + product.getName() + "' while " + reserved
+                            + " unit(s) are reserved by pending sales. Resolve those pending sales first."
+            );
+        }
+
+        // Soft-delete preserves historical completed/cancelled sales and payment references.
         product.setIsDelete(false);
         productRepository.save(product);
         log.info("Product {} soft-deleted by user {}", id, user.getId());
@@ -121,12 +217,36 @@ public class ProductService {
         if (request.getVersion() != null
                 && !Objects.equals(request.getVersion(), product.getVersion())) {
             throw new ConflictException(
-                    "This product was updated by another action (such as a recent sale or edit). "
+                    "This product was updated by another action (such as a recent sale, reservation, or edit). "
                             + "Please refresh and try again."
             );
         }
 
-        applyRequest(product, request);
+        int reserved = product.getReservedStock() == null ? 0 : product.getReservedStock();
+        Integer requestedPhysical = request.getPhysicalStock();
+        Integer requestedAvailable = request.getStock();
+
+        if (requestedPhysical != null) {
+            if (requestedPhysical < reserved) {
+                throw new ConflictException(
+                        "Physical stock (" + requestedPhysical + ") cannot be less than currently reserved stock ("
+                                + reserved + ")."
+                );
+            }
+            product.setAvailableStock(requestedPhysical - reserved);
+        } else if (requestedAvailable != null) {
+            if (requestedAvailable < 0) {
+                throw new BadRequestException("Available stock cannot be negative");
+            }
+            product.setAvailableStock(requestedAvailable);
+        } else {
+            throw new BadRequestException("Physical stock quantity must not be null");
+        }
+
+        product.setCategory(normalizeText(request.getCategory()));
+        product.setName(normalizeText(request.getName()));
+        product.setBrand(normalizeText(request.getBrand()));
+        product.setPrice(normalizePrice(request.getPrice()));
         product.setOwner(user);
 
         return toResponse(productRepository.saveAndFlush(product));
@@ -134,14 +254,15 @@ public class ProductService {
 
     @Transactional(readOnly = true)
     public Page<ProductResponse> searchProductByName(
-            String name,int page,int size,String sortBy){
+            String name, int page, int size, String sortBy) {
         User user = authUtil.getCurrentUser();
-        Pageable pageable = buildPageable(page,size,sortBy);
+        Pageable pageable = buildPageable(page, size, sortBy);
 
         return productRepository.findByNameContainingIgnoreCaseAndOwnerAndIsDeleteTrue(
-                normalizeText(name), user,pageable
+                normalizeText(name), user, pageable
         ).map(this::toResponse);
     }
+
     private Pageable buildPageable(int page, int size, String sortBy) {
         String normalizedSort = normalizeText(sortBy);
         if (!ALLOWED_SORT_FIELDS.contains(normalizedSort)) {
@@ -149,21 +270,8 @@ public class ProductService {
                     "Invalid sortBy value. Allowed values: " + String.join(", ", ALLOWED_SORT_FIELDS)
             );
         }
-        return PageRequest.of(page, size, Sort.by(normalizedSort).ascending());
-    }
-
-    private Product toEntity(ProductRequest request) {
-        Product product = new Product();
-        applyRequest(product, request);
-        return product;
-    }
-
-    private void applyRequest(Product product, ProductRequest request) {
-        product.setCategory(normalizeText(request.getCategory()));
-        product.setName(normalizeText(request.getName()));
-        product.setBrand(normalizeText(request.getBrand()));
-        product.setPrice(normalizePrice(request.getPrice()));
-        product.setStock(request.getStock());
+        String entityField = "stock".equals(normalizedSort) ? "availableStock" : normalizedSort;
+        return PageRequest.of(page, size, Sort.by(entityField).ascending());
     }
 
     private ProductResponse toResponse(Product product) {
@@ -173,7 +281,9 @@ public class ProductService {
         response.setName(product.getName());
         response.setBrand(product.getBrand());
         response.setPrice(product.getPrice());
-        response.setStock(product.getStock());
+        response.setAvailableStock(product.getAvailableStock());
+        response.setReservedStock(product.getReservedStock());
+        response.setPhysicalStock(product.getPhysicalStock());
         response.setVersion(product.getVersion());
         return response;
     }

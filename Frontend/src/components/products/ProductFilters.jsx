@@ -16,6 +16,7 @@ const ALL_CATEGORIES_VALUE = '__all__'
 const VIEW_TABS = [
   { id: 'all', label: 'All products' },
   { id: 'low', label: 'Low stock' },
+  { id: 'reserved', label: 'Fully reserved' },
   { id: 'out', label: 'Out of stock' },
 ]
 

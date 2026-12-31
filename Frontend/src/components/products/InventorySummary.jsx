@@ -1,12 +1,8 @@
-import { AlertTriangle, Package, PackageX } from 'lucide-react'
+import { AlertTriangle, Clock, Package, PackageX } from 'lucide-react'
 import { Skeleton } from '@/components/ui'
 import { LOW_STOCK_THRESHOLD } from '@/services/productService'
 import { cn } from '@/lib/utils'
 
-/**
- * Compact inventory summary strip backed by exact server-side totalElements counts.
- * Clicking a card jumps directly to the matching stock filter tab.
- */
 function InventorySummary({ summary, loading, activeView, onSelectView }) {
   const cards = [
     {
@@ -26,6 +22,14 @@ function InventorySummary({ summary, loading, activeView, onSelectView }) {
       iconClass: 'text-warning',
     },
     {
+      id: 'reserved',
+      label: 'Fully reserved',
+      value: summary.fullyReserved ?? 0,
+      icon: Clock,
+      valueClass: 'text-warning',
+      iconClass: 'text-warning',
+    },
+    {
       id: 'out',
       label: 'Out of stock',
       value: summary.outOfStock,
@@ -38,7 +42,7 @@ function InventorySummary({ summary, loading, activeView, onSelectView }) {
   return (
     <section
       aria-label="Inventory summary"
-      className="grid grid-cols-1 gap-3 sm:grid-cols-3"
+      className="grid grid-cols-2 gap-3 lg:grid-cols-4"
     >
       {cards.map((card) => {
         const Icon = card.icon

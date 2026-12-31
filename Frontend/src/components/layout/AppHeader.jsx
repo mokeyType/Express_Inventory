@@ -1,4 +1,6 @@
-import { Menu, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Sun } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Clock, Menu, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Sun } from 'lucide-react'
+import { usePendingSales } from '@/context/usePendingSales'
 import { useTheme } from '@/context/useTheme'
 import {
   Button,
@@ -25,6 +27,7 @@ const themeOptions = [
  */
 function AppHeader({ sidebarCollapsed, onToggleSidebar, onOpenMobileMenu }) {
   const { theme, resolvedTheme, setTheme } = useTheme()
+  const { summary: pendingSummary } = usePendingSales()
 
   const CurrentThemeIcon = resolvedTheme === 'dark' ? Moon : Sun
 
@@ -70,8 +73,29 @@ function AppHeader({ sidebarCollapsed, onToggleSidebar, onOpenMobileMenu }) {
         <Breadcrumbs />
       </div>
 
-      {/* Theme switcher */}
-      <DropdownMenu>
+      <div className="flex items-center gap-2">
+        {pendingSummary.pendingCount > 0 && (
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className={cn(
+              pendingSummary.overdueCount > 0
+                ? 'border-error-border bg-error-subtle text-error hover:bg-error-subtle'
+                : 'border-warning-border bg-warning-subtle text-foreground hover:bg-warning-subtle',
+            )}
+          >
+            <Link to="/pending-sales" aria-label={`Review ${pendingSummary.pendingCount} pending sales`}>
+              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="tabular-nums">
+                {pendingSummary.pendingCount} pending
+              </span>
+            </Link>
+          </Button>
+        )}
+
+        {/* Theme switcher */}
+        <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
@@ -98,6 +122,7 @@ function AppHeader({ sidebarCollapsed, onToggleSidebar, onOpenMobileMenu }) {
           })}
         </DropdownMenuContent>
       </DropdownMenu>
+      </div>
     </header>
   )
 }

@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { ErrorBoundary, Skeleton } from '@/components/ui'
+import { PendingSalesProvider } from '@/context/PendingSalesContext'
 import { AppHeader } from './AppHeader'
 import { AppSidebar } from './AppSidebar'
 import { MobileSidebar } from './MobileSidebar'
@@ -74,33 +75,35 @@ function AppLayout() {
   }, [pathname, hash])
 
   return (
-    <div className="flex min-h-screen w-full overflow-x-clip bg-canvas text-foreground">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-sm focus:bg-primary focus:px-3 focus:py-2 focus:text-[13px] focus:font-medium focus:text-primary-foreground"
-      >
-        Skip to content
-      </a>
+    <PendingSalesProvider>
+      <div className="flex min-h-screen w-full overflow-x-clip bg-canvas text-foreground">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-sm focus:bg-primary focus:px-3 focus:py-2 focus:text-[13px] focus:font-medium focus:text-primary-foreground"
+        >
+          Skip to content
+        </a>
 
-      <AppSidebar collapsed={sidebarCollapsed} />
-      <MobileSidebar open={mobileMenuOpen} onOpenChange={setMobileMenuOpen} />
+        <AppSidebar collapsed={sidebarCollapsed} />
+        <MobileSidebar open={mobileMenuOpen} onOpenChange={setMobileMenuOpen} />
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <AppHeader
-          sidebarCollapsed={sidebarCollapsed}
-          onToggleSidebar={toggleSidebar}
-          onOpenMobileMenu={() => setMobileMenuOpen(true)}
-        />
-        <OfflineBanner />
-        <PageContainer>
-          <ErrorBoundary key={pathname}>
-            <Suspense fallback={<RouteContentFallback />}>
-              <Outlet />
-            </Suspense>
-          </ErrorBoundary>
-        </PageContainer>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <AppHeader
+            sidebarCollapsed={sidebarCollapsed}
+            onToggleSidebar={toggleSidebar}
+            onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          />
+          <OfflineBanner />
+          <PageContainer>
+            <ErrorBoundary key={pathname}>
+              <Suspense fallback={<RouteContentFallback />}>
+                <Outlet />
+              </Suspense>
+            </ErrorBoundary>
+          </PageContainer>
+        </div>
       </div>
-    </div>
+    </PendingSalesProvider>
   )
 }
 

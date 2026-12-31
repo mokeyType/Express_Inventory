@@ -60,9 +60,9 @@ class UserServiceTest {
         request.setEmail("Anuj@Example.com");
         request.setPassword("password123");
 
-        when(userRepo.existsByEmail("anuj@example.com")).thenReturn(false);
+        when(userRepo.findByEmail("anuj@example.com")).thenReturn(Optional.empty());
         when(passwordEncoder.encode("password123")).thenReturn("hashed");
-        when(userRepo.save(any(User.class))).thenAnswer(invocation -> {
+        when(userRepo.saveAndFlush(any(User.class))).thenAnswer(invocation -> {
             User saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", 7);
             return saved;
@@ -72,7 +72,7 @@ class UserServiceTest {
         userService.register(request, response);
 
         ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
-        verify(userRepo).save(userCaptor.capture());
+        verify(userRepo).saveAndFlush(userCaptor.capture());
         User savedUser = userCaptor.getValue();
 
         assertThat(savedUser.getRole()).isEqualTo(User.Role.USER);
@@ -91,7 +91,6 @@ class UserServiceTest {
         User existing = new User();
         existing.setAuthProvider(User.AuthProvider.LOCAL);
 
-        when(userRepo.existsByEmail("anuj@example.com")).thenReturn(true);
         when(userRepo.findByEmail("anuj@example.com")).thenReturn(Optional.of(existing));
 
         assertThatThrownBy(() -> userService.register(request, response))

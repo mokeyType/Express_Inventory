@@ -9,10 +9,11 @@ public class ProductResponse {
     private String name;
     private String brand;
     private BigDecimal price;
-    private Integer stock;
+    private Integer availableStock;
+    private Integer reservedStock;
+    private Integer physicalStock;
     private Long version;
 
-    // Getters and Setters
     public int getProductId() { return productId; }
     public void setProductId(int productId) { this.productId = productId; }
 
@@ -28,8 +29,14 @@ public class ProductResponse {
     public BigDecimal getPrice() { return price; }
     public void setPrice(BigDecimal price) { this.price = price; }
 
-    public Integer getStock() { return stock; }
-    public void setStock(Integer stock) { this.stock = stock; }
+    public Integer getAvailableStock() { return availableStock; }
+    public void setAvailableStock(Integer availableStock) { this.availableStock = availableStock; }
+
+    public Integer getReservedStock() { return reservedStock; }
+    public void setReservedStock(Integer reservedStock) { this.reservedStock = reservedStock; }
+
+    public Integer getPhysicalStock() { return physicalStock; }
+    public void setPhysicalStock(Integer physicalStock) { this.physicalStock = physicalStock; }
 
     public Long getVersion() { return version; }
     public void setVersion(Long version) { this.version = version; }

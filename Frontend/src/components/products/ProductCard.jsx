@@ -1,4 +1,4 @@
-import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import { Clock, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -11,11 +11,11 @@ import {
 import { formatCurrency } from '@/lib/formatters'
 import { getStockStatus } from './stockStatus'
 
-/**
- * Compact mobile product list item shown below the md breakpoint.
- */
-function ProductCard({ product, onEdit, onDelete, disabled = false }) {
-  const status = getStockStatus(product.stock)
+function ProductCard({ product, onEdit, onDelete, onViewReservations, disabled = false }) {
+  const available = product.availableStock ?? product.stock ?? 0
+  const reserved = product.reservedStock ?? 0
+  const physical = product.physicalStock ?? available + reserved
+  const status = getStockStatus(available, reserved)
 
   return (
     <article className="flex items-start justify-between gap-3 border-t border-border px-4 py-3.5 first:border-t">
@@ -32,7 +32,7 @@ function ProductCard({ product, onEdit, onDelete, disabled = false }) {
             {formatCurrency(product.price, { maximumFractionDigits: 2 })}
           </span>
           <span className="text-[12px] text-muted-foreground tabular-nums">
-            Qty: {product.stock}
+            Avail: <strong className="text-foreground">{available}</strong> · Res: {reserved} · Phys: {physical}
           </span>
           <Badge variant={status.variant} dot>
             {status.label}
@@ -51,15 +51,21 @@ function ProductCard({ product, onEdit, onDelete, disabled = false }) {
             <MoreHorizontal className="h-4 w-4" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-36">
+        <DropdownMenuContent align="end" className="w-44">
           <DropdownMenuItem onSelect={() => onEdit(product)}>
             <Pencil />
             <span>Edit</span>
           </DropdownMenuItem>
+          {reserved > 0 && (
+            <DropdownMenuItem onSelect={() => onViewReservations?.(product)}>
+              <Clock />
+              <span>View reservations</span>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuSeparator />
-          <DropdownMenuItem destructive onSelect={() => onDelete(product)}>
+          <DropdownMenuItem destructive disabled={reserved > 0} onSelect={() => onDelete(product)}>
             <Trash2 />
-            <span>Delete</span>
+            <span>{reserved > 0 ? 'Delete (reserved)' : 'Delete'}</span>
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
