@@ -554,6 +554,15 @@ function SalePaymentPage() {
               Your reserved items and total amount ({formatCurrency(totalAmount)}) stay unchanged.
             </DialogDescription>
           </DialogHeader>
+          {actionError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-sm border border-error-border bg-error-subtle px-3 py-2 text-[13px] text-error"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{actionError}</span>
+            </div>
+          )}
           {isUpi && (
             <div className="flex flex-col gap-3">
               <div className="flex items-start gap-2 rounded-sm border border-warning-border bg-warning-subtle px-3 py-2.5 text-[13px] text-foreground">
