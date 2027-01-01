@@ -4,18 +4,19 @@ import Loader from '@/components/auth/Loader'
 import {
   BusinessSection,
   CallToAction,
+  FaqSection,
   FeaturesSection,
   HeroSection,
-  HowItWorks,
-  ProductShowcase,
   PublicFooter,
   PublicNavbar,
+  WorkflowShowcase,
 } from '@/components/landing'
 import { MotionBackground } from '@/components/landing/motion'
 import '@/components/landing/motion/landing-motion.css'
 
 /**
- * Public light-mode SaaS landing page for ExpressInventory.
+ * Public SaaS landing page for ExpressInventory.
+ * Final cohesive flow: Navbar -> Hero -> Feature Carousel -> Workflow -> About -> FAQ -> Emerald CTA -> Footer.
  * Preserves existing session check and redirects authenticated users to /dashboard.
  */
 function Landing() {
@@ -45,9 +46,9 @@ function Landing() {
         <main id="landing-main" className="relative z-10">
           <HeroSection />
           <FeaturesSection />
-          <ProductShowcase />
-          <HowItWorks />
+          <WorkflowShowcase />
           <BusinessSection />
+          <FaqSection />
           <CallToAction />
         </main>
       </div>

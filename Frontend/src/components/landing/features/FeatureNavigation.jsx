@@ -42,7 +42,7 @@ function FeatureNavigation({ slides, activeIndex, onSelect }) {
     if (next !== null) {
       event.preventDefault()
       onSelect(next)
-      tabRefs.current[next]?.focus()
+      tabRefs.current[next]?.focus({ preventScroll: true })
     }
   }
 
@@ -54,7 +54,7 @@ function FeatureNavigation({ slides, activeIndex, onSelect }) {
       <div
         role="tablist"
         aria-label="ExpressInventory feature categories"
-        className="inline-flex min-w-max items-center gap-1 rounded-md border border-border bg-surface p-1"
+        className="inline-flex min-w-max items-center gap-1 rounded-lg border border-border bg-surface p-1.5 shadow-sm"
       >
         {slides.map((slide, index) => {
           const Icon = slide.icon
@@ -74,19 +74,21 @@ function FeatureNavigation({ slides, activeIndex, onSelect }) {
               onClick={() => onSelect(index)}
               onKeyDown={(e) => handleKeyDown(e, index)}
               className={cn(
-                'relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-sm px-3 text-[13px] font-medium transition-colors ei-focus-ring',
-                isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
+                'relative inline-flex h-10 shrink-0 items-center gap-2 rounded-md px-3.5 text-[13.5px] transition-colors ei-focus-ring',
+                isActive
+                  ? 'font-semibold text-primary'
+                  : 'font-medium text-muted-foreground hover:bg-surface-subtle/70 hover:text-foreground',
               )}
             >
               {isActive && (
                 <motion.span
                   layoutId={reducedMotion ? undefined : 'ei-feature-tab-pill'}
                   transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                  className="absolute inset-0 rounded-sm border border-primary/25 bg-primary-subtle"
+                  className="absolute inset-0 rounded-md border border-primary/30 bg-primary-subtle shadow-[0_1px_2px_rgba(23,107,77,0.1)]"
                   aria-hidden="true"
                 />
               )}
-              <Icon className="relative z-10 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <Icon className="relative z-10 h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="relative z-10 whitespace-nowrap">{slide.tabLabel}</span>
             </button>
           )

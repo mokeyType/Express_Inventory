@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, useMotionValue } from 'motion/react'
-import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, MousePointerClick } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { usePrefersReducedMotion } from '../motion'
 
@@ -166,8 +166,12 @@ function FeatureCarousel({ slides, activeIndex, onChange, renderPreview }) {
                   </div>
 
                   {/* Right column: interactive isolated preview */}
-                  <div className="flex min-h-[320px] flex-col lg:col-span-7 lg:min-h-0">
-                    <div className="h-full flex-1 rounded-md bg-canvas/70 p-2 sm:p-3">
+                  <div className="flex min-h-[320px] flex-col gap-1.5 lg:col-span-7 lg:min-h-0">
+                    <div className="flex items-center justify-end gap-1.5 px-1 text-[11px] font-medium text-muted-foreground">
+                      <MousePointerClick className="h-3 w-3 text-primary" aria-hidden="true" />
+                      <span>Try the interactive preview</span>
+                    </div>
+                    <div className="flex-1 rounded-md border border-border/60 bg-canvas/70 p-2 sm:p-3">
                       {renderPreview(slide, isActive)}
                     </div>
                   </div>
