@@ -54,7 +54,7 @@ function FeatureShowcase() {
     <section
       id="features"
       aria-labelledby="features-heading"
-      className="scroll-mt-16 border-b border-border bg-canvas py-16 sm:py-20 lg:py-24"
+      className="ei-landing-section-soft scroll-mt-16 border-b border-border/70 py-16 sm:py-20 lg:py-24"
     >
       <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 sm:px-6 lg:gap-10 lg:px-8">
         <Reveal className="mx-auto max-w-2xl text-center">

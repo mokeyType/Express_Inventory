@@ -9,7 +9,7 @@ function CallToAction() {
   return (
     <section
       aria-labelledby="cta-heading"
-      className="relative overflow-hidden border-b border-border bg-canvas py-16 sm:py-20 lg:py-24"
+      className="relative overflow-hidden border-b border-border/70 py-16 sm:py-20 lg:py-24"
     >
       <MotionBackground variant="cta" />
 

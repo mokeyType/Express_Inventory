@@ -15,7 +15,7 @@ function BusinessSection() {
     <section
       id="about"
       aria-labelledby="business-heading"
-      className="scroll-mt-16 border-b border-border bg-surface py-16 sm:py-20 lg:py-24"
+      className="ei-landing-section-subtle scroll-mt-16 border-b border-border/70 py-16 sm:py-20 lg:py-24"
     >
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:items-center lg:gap-12 lg:px-8">
         <Reveal className="flex flex-col gap-4 lg:col-span-7">

@@ -67,69 +67,130 @@
   }
 }
 
-/* --- Restrained ambient grid & radial glow backgrounds (static, zero continuous animation) --- */
-.ei-landing-grid {
+/* --- Unified continuous grid & emerald radial glow system (CSS gradients only, zero DOM grid) --- */
+.ei-landing-grid-continuous {
   background-image:
-    linear-gradient(to right, rgba(24, 34, 48, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(24, 34, 48, 0.045) 1px, transparent 1px);
+    linear-gradient(to right, rgba(24, 34, 48, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(24, 34, 48, 0.05) 1px, transparent 1px);
   background-size: 44px 44px;
-  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 35%, #000 15%, transparent 78%);
-  mask-image: radial-gradient(ellipse 75% 65% at 50% 35%, #000 15%, transparent 78%);
+  background-position: top center;
+}
+
+.dark .ei-landing-grid-continuous {
+  background-image:
+    linear-gradient(to right, rgba(232, 238, 245, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(232, 238, 245, 0.055) 1px, transparent 1px);
+}
+
+/* Soft translucent scrims dial grid opacity down in content-heavy middle sections
+   without breaking the continuous 44px line alignment underneath */
+.ei-landing-section-soft {
+  background-color: rgba(247, 248, 250, 0.42);
+}
+
+.ei-landing-section-subtle {
+  background-color: rgba(255, 255, 255, 0.48);
+}
+
+.dark .ei-landing-section-soft {
+  background-color: rgba(15, 20, 25, 0.42);
+}
+
+.dark .ei-landing-section-subtle {
+  background-color: rgba(22, 29, 36, 0.48);
+}
+
+/* Very subtle desktop-only cursor-following emerald glow */
+.ei-landing-cursor-glow {
+  opacity: 0;
+  background: radial-gradient(
+    480px circle at var(--cursor-x, 50%) var(--cursor-y, 20%),
+    rgba(23, 107, 77, 0.065),
+    rgba(23, 107, 77, 0.02) 45%,
+    transparent 72%
+  );
+  transition: opacity 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ei-landing-cursor-glow[data-active='true'] {
+  opacity: 1;
+}
+
+.dark .ei-landing-cursor-glow {
+  background: radial-gradient(
+    480px circle at var(--cursor-x, 50%) var(--cursor-y, 20%),
+    rgba(47, 163, 120, 0.095),
+    rgba(47, 163, 120, 0.03) 45%,
+    transparent 72%
+  );
+}
+
+@media (hover: none), (pointer: coarse) {
+  .ei-landing-cursor-glow {
+    display: none;
+  }
 }
 
 .ei-landing-glow-hero {
   background: radial-gradient(
-    ellipse 62% 52% at 50% 58%,
-    rgba(23, 107, 77, 0.13) 0%,
+    ellipse 64% 56% at 50% 56%,
+    rgba(23, 107, 77, 0.14) 0%,
     rgba(23, 107, 77, 0.05) 45%,
     transparent 76%
   );
 }
 
+.ei-landing-glow-showcase {
+  background:
+    radial-gradient(
+      ellipse 46% 32% at 82% 24%,
+      rgba(23, 107, 77, 0.09) 0%,
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 46% 32% at 18% 72%,
+      rgba(23, 107, 77, 0.08) 0%,
+      transparent 72%
+    );
+}
+
 .ei-landing-glow-cta {
   background: radial-gradient(
-    ellipse 58% 68% at 50% 50%,
-    rgba(23, 107, 77, 0.1) 0%,
-    rgba(23, 107, 77, 0.03) 50%,
+    ellipse 60% 72% at 50% 50%,
+    rgba(23, 107, 77, 0.13) 0%,
+    rgba(23, 107, 77, 0.04) 50%,
     transparent 78%
   );
 }
 
-.ei-landing-grid-cta {
-  background-image:
-    linear-gradient(to right, rgba(24, 34, 48, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(24, 34, 48, 0.04) 1px, transparent 1px);
-  background-size: 40px 40px;
-  -webkit-mask-image: radial-gradient(ellipse 70% 70% at 50% 50%, #000 10%, transparent 75%);
-  mask-image: radial-gradient(ellipse 70% 70% at 50% 50%, #000 10%, transparent 75%);
-}
-
-.dark .ei-landing-grid {
-  background-image:
-    linear-gradient(to right, rgba(232, 238, 245, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(232, 238, 245, 0.05) 1px, transparent 1px);
-}
-
-.dark .ei-landing-grid-cta {
-  background-image:
-    linear-gradient(to right, rgba(232, 238, 245, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(232, 238, 245, 0.045) 1px, transparent 1px);
-}
-
 .dark .ei-landing-glow-hero {
   background: radial-gradient(
-    ellipse 62% 52% at 50% 58%,
-    rgba(47, 163, 120, 0.16) 0%,
+    ellipse 64% 56% at 50% 56%,
+    rgba(47, 163, 120, 0.17) 0%,
     rgba(47, 163, 120, 0.06) 45%,
     transparent 76%
   );
 }
 
+.dark .ei-landing-glow-showcase {
+  background:
+    radial-gradient(
+      ellipse 46% 32% at 82% 24%,
+      rgba(47, 163, 120, 0.11) 0%,
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 46% 32% at 18% 72%,
+      rgba(47, 163, 120, 0.1) 0%,
+      transparent 72%
+    );
+}
+
 .dark .ei-landing-glow-cta {
   background: radial-gradient(
-    ellipse 58% 68% at 50% 50%,
-    rgba(47, 163, 120, 0.13) 0%,
-    rgba(47, 163, 120, 0.04) 50%,
+    ellipse 60% 72% at 50% 50%,
+    rgba(47, 163, 120, 0.16) 0%,
+    rgba(47, 163, 120, 0.05) 50%,
     transparent 78%
   );
 }
@@ -327,7 +388,8 @@
     transition: none !important;
   }
 
-  .ei-preview-sheen {
+  .ei-preview-sheen,
+  .ei-landing-cursor-glow {
     display: none !important;
   }
 

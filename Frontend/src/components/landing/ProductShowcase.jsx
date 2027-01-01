@@ -1,4 +1,4 @@
-import { InteractiveProductPreview, Reveal } from './motion'
+import { InteractiveProductPreview, MotionBackground, Reveal } from './motion'
 import { cn } from '@/lib/utils'
 
 const showcaseItems = [
@@ -38,9 +38,10 @@ function ProductShowcase() {
   return (
     <section
       aria-label="Product showcase"
-      className="overflow-x-clip border-b border-border bg-surface py-16 sm:py-20 lg:py-24"
+      className="ei-landing-section-subtle relative overflow-x-clip border-b border-border/70 py-16 sm:py-20 lg:py-24"
     >
-      <div className="mx-auto flex max-w-6xl flex-col gap-16 px-4 sm:px-6 lg:gap-24 lg:px-8">
+      <MotionBackground variant="showcase" />
+      <div className="relative z-10 mx-auto flex max-w-6xl flex-col gap-16 px-4 sm:px-6 lg:gap-24 lg:px-8">
         {showcaseItems.map((item, index) => {
           const reverse = index % 2 === 1
 

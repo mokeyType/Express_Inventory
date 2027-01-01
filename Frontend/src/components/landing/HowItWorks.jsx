@@ -28,7 +28,7 @@ function HowItWorks() {
   return (
     <section
       aria-labelledby="how-it-works-heading"
-      className="border-b border-border bg-canvas py-16 sm:py-20 lg:py-24"
+      className="ei-landing-section-soft border-b border-border/70 py-16 sm:py-20 lg:py-24"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <Reveal className="mx-auto max-w-2xl text-center">

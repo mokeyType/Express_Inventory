@@ -11,6 +11,7 @@ import {
   PublicFooter,
   PublicNavbar,
 } from '@/components/landing'
+import { MotionBackground } from '@/components/landing/motion'
 import '@/components/landing/motion/landing-motion.css'
 
 /**
@@ -39,14 +40,17 @@ function Landing() {
 
       <PublicNavbar />
 
-      <main id="landing-main">
-        <HeroSection />
-        <FeaturesSection />
-        <ProductShowcase />
-        <HowItWorks />
-        <BusinessSection />
-        <CallToAction />
-      </main>
+      <div className="relative">
+        <MotionBackground variant="page" />
+        <main id="landing-main" className="relative z-10">
+          <HeroSection />
+          <FeaturesSection />
+          <ProductShowcase />
+          <HowItWorks />
+          <BusinessSection />
+          <CallToAction />
+        </main>
+      </div>
 
       <PublicFooter />
     </div>

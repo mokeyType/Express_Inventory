@@ -8,7 +8,7 @@ import { HERO_DELAYS, InteractiveProductPreview, MotionBackground } from './moti
  */
 function HeroSection() {
   return (
-    <section className="relative overflow-x-clip border-b border-border bg-surface">
+    <section className="relative overflow-x-clip border-b border-border/70">
       <MotionBackground variant="hero" />
 
       <div className="relative z-10 mx-auto flex max-w-6xl flex-col items-center px-4 pb-16 pt-14 text-center sm:px-6 sm:pt-20 lg:px-8 lg:pb-24 lg:pt-24">
