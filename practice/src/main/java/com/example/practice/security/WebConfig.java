@@ -74,7 +74,11 @@ public class WebConfig {
                 // ─── Public endpoints ──────────────────────
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
-                                "/auth/**",
+                                "/auth/login",
+                                "/auth/register",
+                                "/auth/logout",
+                                "/auth/google",
+                                "/auth/me",
                                 "/oauth2/**",
                                 "/login/oauth2/**",
                                 "/"
@@ -109,6 +113,10 @@ public class WebConfig {
                         .failureHandler(failureHandler)
                 )
 
+                .addFilterBefore(
+                        new AuthRateLimitFilter(),
+                        UsernamePasswordAuthenticationFilter.class
+                )
                 .addFilterBefore(
                         jwtFilter,
                         UsernamePasswordAuthenticationFilter.class

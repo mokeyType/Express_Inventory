@@ -4,11 +4,18 @@ import jakarta.persistence.*;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
 @Entity
-@Table(name = "users")
+@Table(
+        name = "users",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_users_google_id",
+                columnNames = {"google_id"}
+        )
+)
 public class User implements UserDetails {
 
     @Id
@@ -18,7 +25,7 @@ public class User implements UserDetails {
     @Column(unique = true, nullable = false)
     private String email;
 
-    @Column(nullable = true)   // ← nullable now — OAuth users have no password
+    @Column(nullable = true)
     private String password;
 
     @Column(nullable = false)
@@ -30,21 +37,26 @@ public class User implements UserDetails {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private AuthProvider authProvider;   // ← NEW
+    private AuthProvider authProvider;
 
-    // ─── Enums ────────────────────────────────────────
+    @Column(name = "google_id", length = 128, unique = true)
+    private String googleId;
+
+    @Column(name = "token_version", nullable = false, columnDefinition = "int default 0")
+    private Integer tokenVersion = 0;
+
+    @Column(name = "last_google_auth_at")
+    private LocalDateTime lastGoogleAuthAt;
 
     public enum Role {
         USER
     }
 
     public enum AuthProvider {
-        LOCAL, GOOGLE    // ← LOCAL = email/password, GOOGLE = OAuth
+        LOCAL, GOOGLE
     }
 
     public User() {}
-
-    // ─── UserDetails methods ───────────────────────────
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
@@ -68,8 +80,6 @@ public class User implements UserDetails {
     @Override
     public boolean isEnabled() { return true; }
 
-    // ─── Getters and Setters ───────────────────────────
-
     public int getId() { return id; }
 
     public String getEmail() { return email; }
@@ -85,7 +95,22 @@ public class User implements UserDetails {
     public void setRole(Role role) { this.role = role; }
 
     public AuthProvider getAuthProvider() { return authProvider; }
-    public void setAuthProvider(AuthProvider authProvider) {
-        this.authProvider = authProvider;
+    public void setAuthProvider(AuthProvider authProvider) { this.authProvider = authProvider; }
+
+    public String getGoogleId() { return googleId; }
+    public void setGoogleId(String googleId) { this.googleId = googleId; }
+
+    public Integer getTokenVersion() { return tokenVersion == null ? 0 : tokenVersion; }
+    public void setTokenVersion(Integer tokenVersion) { this.tokenVersion = tokenVersion == null ? 0 : tokenVersion; }
+
+    public LocalDateTime getLastGoogleAuthAt() { return lastGoogleAuthAt; }
+    public void setLastGoogleAuthAt(LocalDateTime lastGoogleAuthAt) { this.lastGoogleAuthAt = lastGoogleAuthAt; }
+
+    public boolean hasPasswordConfigured() {
+        return password != null && !password.isBlank();
+    }
+
+    public boolean hasGoogleLinked() {
+        return googleId != null && !googleId.isBlank();
     }
 }

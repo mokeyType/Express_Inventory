@@ -20,48 +20,53 @@ import java.util.function.Function;
 @Service
 public class JWTService {
 
+    static final String TOKEN_VERSION_CLAIM = "tv";
+
     @Value("${jwt.secret}")
     private String secretKey;
 
     @Value("${jwt.expiration}")
     private long jwtExpiration;
 
-    // ─── Generate Token ────────────────────────────────
-
     public String generateToken(User user) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("userId", user.getId());
         claims.put("name", user.getName());
+        claims.put(TOKEN_VERSION_CLAIM, user.getTokenVersion());
         return Jwts.builder()
                 .setClaims(claims)
                 .setSubject(user.getEmail())
                 .setIssuedAt(new Date(System.currentTimeMillis()))
-                .setExpiration(new Date(
-                        System.currentTimeMillis() + jwtExpiration))
+                .setExpiration(new Date(System.currentTimeMillis() + jwtExpiration))
                 .signWith(getKey(), SignatureAlgorithm.HS256)
                 .compact();
     }
-
-    // ─── Extract Username (email) ──────────────────────
 
     public String extractUserName(String token) {
         return extractClaim(token, Claims::getSubject);
     }
 
-    // ─── Validate Token ────────────────────────────────
     public int extractUserId(String token) {
-        return extractClaim(token, claims ->
-                claims.get("userId", Integer.class)
-        );
+        return extractClaim(token, claims -> claims.get("userId", Integer.class));
+    }
+
+    public int extractTokenVersion(String token) {
+        return extractClaim(token, claims -> {
+            Integer version = claims.get(TOKEN_VERSION_CLAIM, Integer.class);
+            return version == null ? 0 : version;
+        });
     }
 
     public boolean validateToken(String token, UserDetails userDetails) {
         final String userName = extractUserName(token);
-        return userName.equals(userDetails.getUsername())
-                && !isTokenExpired(token);
+        if (!userName.equals(userDetails.getUsername()) || isTokenExpired(token)) {
+            return false;
+        }
+        if (userDetails instanceof User user) {
+            return extractTokenVersion(token) == user.getTokenVersion();
+        }
+        return true;
     }
-
-    // ─── Private Helpers ───────────────────────────────
 
     private <T> T extractClaim(String token, Function<Claims, T> claimResolver) {
         final Claims claims = extractAllClaims(token);

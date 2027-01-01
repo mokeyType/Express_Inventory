@@ -110,7 +110,8 @@ class UserServiceTest {
         when(userRepo.findByEmail("anuj@example.com")).thenReturn(Optional.of(existing));
 
         assertThatThrownBy(() -> userService.verify(request, response))
-                .isInstanceOf(WrongAuthProviderException.class);
+                .isInstanceOf(AuthenticationFailedException.class)
+                .hasMessage("Invalid email or password");
     }
 
     @Test
@@ -124,6 +125,7 @@ class UserServiceTest {
         existing.setRole(User.Role.USER);
         existing.setEmail("anuj@example.com");
         existing.setName("Anuj");
+        existing.setPassword("encoded-password");
 
         when(userRepo.findByEmail("anuj@example.com")).thenReturn(Optional.of(existing));
         when(authenticationManager.authenticate(any()))

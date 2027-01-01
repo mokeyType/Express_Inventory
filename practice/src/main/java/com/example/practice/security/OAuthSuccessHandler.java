@@ -17,23 +17,18 @@ import org.springframework.security.web.authentication.SimpleUrlAuthenticationSu
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.time.LocalDateTime;
 
 @Component
-public class OAuthSuccessHandler
-        extends SimpleUrlAuthenticationSuccessHandler {
+public class OAuthSuccessHandler extends SimpleUrlAuthenticationSuccessHandler {
 
-    private static final Logger log =
-            LoggerFactory.getLogger(OAuthSuccessHandler.class);
+    private static final Logger log = LoggerFactory.getLogger(OAuthSuccessHandler.class);
 
     @Autowired
     private JWTService jwtService;
 
     @Autowired
     private UserRepo userRepository;
-
-    @Autowired
-    private HttpCookieOAuth2AuthorizationRequestRepository
-            cookieRepository;
 
     @Autowired
     private JwtCookieService jwtCookieService;
@@ -53,90 +48,88 @@ public class OAuthSuccessHandler
                                         Authentication authentication)
             throws IOException {
 
-        // Step 1 — get user info from Google
         OAuth2User oauthUser = (OAuth2User) authentication.getPrincipal();
         String rawEmail = oauthUser.getAttribute("email");
+        String rawSub = oauthUser.getAttribute("sub");
         String name = oauthUser.getAttribute("name");
 
         if (rawEmail == null || rawEmail.trim().isEmpty()) {
             log.warn("OAuth callback missing email attribute");
             clearOAuthCookie(response);
-            writeJsonResponse(
-                    response,
-                    HttpServletResponse.SC_BAD_REQUEST,
-                    "error",
-                    "Google account email could not be verified."
-            );
+            writeJsonResponse(response, HttpServletResponse.SC_BAD_REQUEST, "error",
+                    "Google account email could not be verified.");
             return;
         }
 
         String email = rawEmail.trim().toLowerCase();
-        log.info("OAuth success for: {}", email);
+        String googleSub = (rawSub == null || rawSub.trim().isEmpty()) ? null : rawSub.trim();
 
-        // Step 2 — atomically find or register user (safe under concurrent callbacks)
-        User user = userRepository.findByEmail(email).orElse(null);
+        // Lookup by stable Google `sub` identifier first, then fall back to email for legacy records.
+        User user = googleSub != null ? userRepository.findByGoogleId(googleSub).orElse(null) : null;
+        if (user == null) {
+            user = userRepository.findByEmail(email).orElse(null);
+        }
 
         if (user == null) {
             log.info("New OAuth user registering: {}", email);
-
             User newUser = new User();
             newUser.setEmail(email);
             newUser.setName(name != null && !name.trim().isEmpty() ? name.trim() : email);
-            newUser.setPassword(null);            // OAuth users have no password
-            newUser.setRole(User.Role.USER);      // ← must set role
+            newUser.setPassword(null);
+            newUser.setRole(User.Role.USER);
             newUser.setAuthProvider(User.AuthProvider.GOOGLE);
+            newUser.setGoogleId(googleSub);
+            newUser.setTokenVersion(0);
+            newUser.setLastGoogleAuthAt(LocalDateTime.now());
 
             try {
                 user = userRepository.saveAndFlush(newUser);
                 log.info("OAuth user registered: {}", email);
             } catch (DataIntegrityViolationException ex) {
-                log.info("Concurrent user creation detected for OAuth email {}, re-reading", email);
-                user = userRepository.findByEmail(email).orElseThrow(() -> ex);
+                log.info("Concurrent OAuth user creation detected for {}, re-reading", email);
+                user = (googleSub != null ? userRepository.findByGoogleId(googleSub) : java.util.Optional.<User>empty())
+                        .or(() -> userRepository.findByEmail(email))
+                        .orElseThrow(() -> ex);
             }
         }
 
-        // Step 3 — handle provider mismatch (also catches simultaneous LOCAL signup)
-        if (user.getAuthProvider() == User.AuthProvider.LOCAL) {
-
-            log.warn("LOCAL user tried OAuth: {}", email);
-
+        // Prevent automatic linking of an existing LOCAL account based solely on matching email.
+        if (user.getAuthProvider() == User.AuthProvider.LOCAL && !user.hasGoogleLinked()) {
+            log.warn("LOCAL user tried OAuth without linked Google identity: {}", email);
             clearOAuthCookie(response);
-
-            writeJsonResponse(
-                    response,
-                    HttpServletResponse.SC_FORBIDDEN,
-                    "error",
-                    "This email is registered with email and password. " +
-                            "Please log in using your email and password."
-            );
+            writeJsonResponse(response, HttpServletResponse.SC_FORBIDDEN, "error",
+                    "This email is registered with email and password. Please log in using your email and password.");
             return;
         }
 
-        // Step 5 — generate JWT
+        // Reject if a different Google subject identifier tries to sign in to the same record.
+        if (googleSub != null && user.hasGoogleLinked() && !googleSub.equals(user.getGoogleId())) {
+            log.warn("Mismatched Google subject identifier for account {}", user.getId());
+            clearOAuthCookie(response);
+            writeJsonResponse(response, HttpServletResponse.SC_FORBIDDEN, "error",
+                    "This Google account does not match the linked identity.");
+            return;
+        }
+
+        // Backfill Google `sub` on legacy GOOGLE accounts during verified Google login and record recency.
+        boolean dirty = false;
+        if (googleSub != null && !user.hasGoogleLinked() && user.getAuthProvider() == User.AuthProvider.GOOGLE) {
+            user.setGoogleId(googleSub);
+            dirty = true;
+        }
+        user.setLastGoogleAuthAt(LocalDateTime.now());
+        if (dirty || user.getLastGoogleAuthAt() != null) {
+            user = userRepository.saveAndFlush(user);
+        }
+
         String token = jwtService.generateToken(user);
-
-        // Step 6 — set JWT in HttpOnly cookie
         jwtCookieService.addJwtCookie(response, token);
-
-        // Step 7 — clean up OAuth state cookie
         clearOAuthCookie(response);
-
         clearAuthenticationAttributes(request);
 
-        log.info("OAuth login complete for: {}", email);
-
-        // Step 8 — mastikaley end response — return JSON, no redirect
-//        writeJsonResponse(
-//                response,
-//                HttpServletResponse.SC_OK,
-//                "message",
-//                "OAuth login successful"
-//        );
+        log.info("OAuth login complete for user {}", user.getId());
         response.sendRedirect(successRedirect);
-        // ← no redirect, no further code, response ends here ✅
     }
-
-    // ─── Helpers ───────────────────────────────────────
 
     private void clearOAuthCookie(HttpServletResponse response) {
         ResponseCookie cookie = ResponseCookie
@@ -153,16 +146,11 @@ public class OAuthSuccessHandler
     private void writeJsonResponse(HttpServletResponse response,
                                    int status,
                                    String key,
-                                   String value)
-            throws IOException {
+                                   String value) throws IOException {
         response.setStatus(status);
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
-        response.getWriter().write(
-                "{\"" + key + "\": \"" + value + "\"}"
-        );
+        response.getWriter().write("{\"" + key + "\": \"" + value + "\"}");
         response.getWriter().flush();
-        // ← flush ends the response completely
-        // nothing can be written after this
     }
 }

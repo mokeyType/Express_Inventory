@@ -1,5 +1,6 @@
 package com.example.practice.Controller;
 
+import com.example.practice.Repo.UserRepo;
 import com.example.practice.exception.GlobalExceptionHandler;
 import com.example.practice.security.UserService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -21,7 +22,10 @@ class AuthControllerValidationTest {
 
     @BeforeEach
     void setUp() {
-        AuthController controller = new AuthController(Mockito.mock(UserService.class));
+        AuthController controller = new AuthController(
+                Mockito.mock(UserService.class),
+                Mockito.mock(UserRepo.class)
+        );
 
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalExceptionHandler())

@@ -3,6 +3,7 @@ import { LogOut, Monitor, Moon, Sun } from 'lucide-react'
 import { useAuth } from '@/context/useAuth'
 import { useTheme } from '@/context/useTheme'
 import PaymentSettingsCard from '@/components/settings/PaymentSettingsCard'
+import SecuritySettingsCard from '@/components/settings/SecuritySettingsCard'
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui'
 import { cn } from '@/lib/utils'
 
@@ -82,6 +83,9 @@ function UserSettings() {
           </dl>
         </CardContent>
       </Card>
+
+      {/* Security & Password management */}
+      <SecuritySettingsCard />
 
       {/* Payment Settings (Cash & UPI) */}
       <PaymentSettingsCard />
