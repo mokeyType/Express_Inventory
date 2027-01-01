@@ -20,6 +20,9 @@ import com.example.practice.exception.BadRequestException;
 import com.example.practice.exception.ConflictException;
 import com.example.practice.exception.ResourceNotFoundException;
 import com.example.practice.exception.WrongAuthProviderException;
+import com.example.practice.ratelimit.LoginAttemptThrottleService;
+import com.example.practice.ratelimit.RateLimitDecision;
+import com.example.practice.ratelimit.RateLimitService;
 import com.example.practice.service.EmailService;
 import com.example.practice.service.VerificationService;
 import com.example.practice.util.PasswordPolicy;
@@ -61,6 +64,12 @@ public class UserService {
     @Autowired
     private VerificationService verificationService;
 
+    @Autowired(required = false)
+    private LoginAttemptThrottleService loginAttemptThrottleService;
+
+    @Autowired(required = false)
+    private RateLimitService rateLimitService;
+
     @Autowired
     private AuthUtil authUtil;
 
@@ -91,7 +100,11 @@ public class UserService {
         String token = jwtService.generateToken(saved);
         jwtCookieService.addJwtCookie(response, token);
         try {
-            emailService.sendWelcomeEmail(saved.getEmail(), saved.getName());
+            if (rateLimitService == null || rateLimitService.tryConsumeGlobalEmail().allowed()) {
+                emailService.sendWelcomeEmail(saved.getEmail(), saved.getName());
+            } else {
+                log.warn("Skipped welcome email due to global SMTP safety limit");
+            }
         } catch (Exception e) {
             log.warn("Failed to send welcome email to {}", saved.getEmail(), e);
         }
@@ -106,12 +119,18 @@ public class UserService {
 
     public LoginResponse verify(LoginRequest request, HttpServletResponse response) {
         String normalizedEmail = request.getEmail().trim().toLowerCase();
-        log.info("Login attempt: {}", normalizedEmail);
+        log.info("Login attempt received");
 
-        User user = userRepo.findByEmail(normalizedEmail)
-                .orElseThrow(() -> new AuthenticationFailedException("Invalid email or password"));
+        // Enforce account-based failed-login throttling before any DB/BCrypt lookup
+        if (loginAttemptThrottleService != null) {
+            loginAttemptThrottleService.checkAllowed(normalizedEmail);
+        }
 
-        if (!user.hasPasswordConfigured()) {
+        User user = userRepo.findByEmail(normalizedEmail).orElse(null);
+        if (user == null || !user.hasPasswordConfigured()) {
+            if (loginAttemptThrottleService != null) {
+                loginAttemptThrottleService.recordFailure(normalizedEmail);
+            }
             throw new AuthenticationFailedException("Invalid email or password");
         }
 
@@ -123,7 +142,14 @@ public class UserService {
                     )
             );
         } catch (AuthenticationException ex) {
+            if (loginAttemptThrottleService != null) {
+                loginAttemptThrottleService.recordFailure(normalizedEmail);
+            }
             throw new AuthenticationFailedException("Invalid email or password");
+        }
+
+        if (loginAttemptThrottleService != null) {
+            loginAttemptThrottleService.resetOnSuccess(normalizedEmail);
         }
 
         String token = jwtService.generateToken(user);

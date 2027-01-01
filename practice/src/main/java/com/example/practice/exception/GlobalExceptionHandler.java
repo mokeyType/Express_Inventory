@@ -125,10 +125,17 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(TooManyRequestsException.class)
-    public ResponseEntity<ErrorResponse> handleTooManyRequests(TooManyRequestsException e) {
-        log.warn("Rate limit triggered: {}", e.getMessage());
+    public ResponseEntity<java.util.Map<String, Object>> handleTooManyRequests(TooManyRequestsException e) {
+        long retryAfter = Math.max(1L, e.getRetryAfterSeconds());
+        log.warn("Rate limit triggered (retryAfter={}s): {}", retryAfter, e.getMessage());
+        java.util.Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("status", 429);
+        body.put("code", "RATE_LIMIT_EXCEEDED");
+        body.put("message", e.getMessage());
+        body.put("retryAfterSeconds", retryAfter);
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-                .body(new ErrorResponse(429, e.getMessage()));
+                .header("Retry-After", String.valueOf(retryAfter))
+                .body(body);
     }
 
     @ExceptionHandler(EmailDeliveryException.class)

@@ -1,5 +1,8 @@
 package com.example.practice.security;
 
+import com.example.practice.ratelimit.ClientIpResolver;
+import com.example.practice.ratelimit.RateLimitPolicyResolver;
+import com.example.practice.ratelimit.RateLimitService;
 import com.example.practice.service.CustomUserDetailsService;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,6 +48,15 @@ public class WebConfig {
 
     @Autowired
     private OAuthFailureHandler failureHandler;
+
+    @Autowired
+    private RateLimitService rateLimitService;
+
+    @Autowired
+    private ClientIpResolver clientIpResolver;
+
+    @Autowired
+    private RateLimitPolicyResolver policyResolver;
 
     @Value("${app.cors.allowed-origins:https://express-inventory.vercel.app}")
     private String allowedOrigins;
@@ -114,7 +126,7 @@ public class WebConfig {
                 )
 
                 .addFilterBefore(
-                        new AuthRateLimitFilter(),
+                        new AuthRateLimitFilter(rateLimitService, clientIpResolver, policyResolver),
                         UsernamePasswordAuthenticationFilter.class
                 )
                 .addFilterBefore(
@@ -124,6 +136,10 @@ public class WebConfig {
                 .addFilterAfter(
                         new OriginCheckFilter(parseAllowedOrigins()),
                         JwtFilter.class
+                )
+                .addFilterAfter(
+                        new UserRateLimitFilter(rateLimitService, policyResolver),
+                        OriginCheckFilter.class
                 );
 
         return http.build();
@@ -176,6 +192,7 @@ public class WebConfig {
                 "OPTIONS"
         ));
         configuration.setAllowedHeaders(List.of("*"));
+        configuration.setExposedHeaders(List.of("Retry-After"));
         configuration.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source =

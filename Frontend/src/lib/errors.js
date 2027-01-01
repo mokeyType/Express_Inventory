@@ -18,6 +18,23 @@ export function isUncertainOutcome(error) {
   return response.status >= 500
 }
 
+export function getRetryAfterSeconds(error) {
+  const response = error?.response ?? error?.cause?.response
+  if (!response) return 0
+
+  const bodyVal = Number(response.data?.retryAfterSeconds)
+  if (Number.isFinite(bodyVal) && bodyVal > 0) {
+    return Math.ceil(bodyVal)
+  }
+
+  const headerVal = Number(response.headers?.['retry-after'])
+  if (Number.isFinite(headerVal) && headerVal > 0) {
+    return Math.ceil(headerVal)
+  }
+
+  return 0
+}
+
 export function getNormalizedErrorMessage(error, fallback = 'Something went wrong. Please try again.') {
   if (!error) return fallback
 
@@ -50,6 +67,10 @@ export function getNormalizedErrorMessage(error, fallback = 'Something went wron
   }
 
   if (status === 429) {
+    const retryAfter = getRetryAfterSeconds(error)
+    if (retryAfter > 0) {
+      return `Too many requests. Please wait ${retryAfter} second${retryAfter === 1 ? '' : 's'} before trying again.`
+    }
     return 'Too many requests. Please wait a moment and try again.'
   }
 

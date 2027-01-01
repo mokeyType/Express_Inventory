@@ -16,6 +16,7 @@ import { PasswordInput } from '@/components/auth/PasswordInput'
 import { OtpInput } from './OtpInput'
 import { authSecurityService } from '@/services/authSecurityService'
 import { isAbortError } from '@/services/salesService'
+import { getRetryAfterSeconds } from '@/lib/errors'
 
 const MIN_PASSWORD_LENGTH = 8
 const MAX_PASSWORD_LENGTH = 72
@@ -151,6 +152,10 @@ function SecuritySettingsCard() {
       setFlowStep('otp')
       toast.success(`Verification code sent to ${res.maskedEmail || 'your registered email'}`)
     } catch (error) {
+      const retryAfter = getRetryAfterSeconds(error)
+      if (retryAfter > 0) {
+        setResendCountdown(retryAfter)
+      }
       setApiError(error?.message || 'Unable to send verification code.')
     } finally {
       setSubmitting(false)

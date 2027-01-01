@@ -13,6 +13,8 @@ import com.example.practice.exception.ConflictException;
 import com.example.practice.exception.EmailDeliveryException;
 import com.example.practice.exception.ResourceNotFoundException;
 import com.example.practice.exception.TooManyRequestsException;
+import com.example.practice.ratelimit.RateLimitDecision;
+import com.example.practice.ratelimit.RateLimitService;
 import com.example.practice.util.OtpCryptoUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -69,12 +71,26 @@ public class VerificationService {
     @Autowired
     private PlatformTransactionManager transactionManager;
 
+    @Autowired(required = false)
+    private RateLimitService rateLimitService;
+
     @Value("${otp.secret:${jwt.secret}}")
     private String otpSecret;
 
     public OtpSendResponse sendOtp(int userId, String sessionHash, VerificationPurpose purpose) {
         if (sessionHash == null || sessionHash.isBlank()) {
             throw new BadRequestException("Active authentication session is required.");
+        }
+
+        // Global SMTP safety guard protecting shared Gmail SMTP account across all users.
+        if (rateLimitService != null) {
+            RateLimitDecision emailDecision = rateLimitService.tryConsumeGlobalEmail();
+            if (!emailDecision.allowed()) {
+                throw new TooManyRequestsException(
+                        "Email verification is temporarily busy. Please try again shortly.",
+                        emailDecision.retryAfterSeconds()
+                );
+            }
         }
 
         // Step 1: Reserve challenge inside a short locked write transaction.
@@ -137,7 +153,9 @@ public class VerificationService {
             if (elapsedSeconds < RESEND_COOLDOWN_SECONDS && latest.getStatus() != VerificationStatus.INVALIDATED) {
                 long wait = RESEND_COOLDOWN_SECONDS - Math.max(0, elapsedSeconds);
                 throw new TooManyRequestsException(
-                        "Please wait " + wait + " seconds before requesting another verification code.");
+                        "Please wait " + wait + " seconds before requesting another verification code.",
+                        wait
+                );
             }
         }
 
@@ -146,12 +164,16 @@ public class VerificationService {
         long sendsLastHour = challengeRepo.countByUserAndPurposeAndCreatedAtAfter(user, purpose, oneHourAgo);
         if (sendsLastHour >= MAX_SENDS_PER_HOUR) {
             throw new TooManyRequestsException(
-                    "Too many verification codes requested. Please try again later.");
+                    "Too many verification codes requested. Please try again later.",
+                    300
+            );
         }
         long attemptsLastHour = challengeRepo.sumAttemptsSince(user, purpose, oneHourAgo);
         if (attemptsLastHour >= MAX_TOTAL_ATTEMPTS_PER_HOUR) {
             throw new TooManyRequestsException(
-                    "Too many verification attempts. Please try again later.");
+                    "Too many verification attempts. Please try again later.",
+                    300
+            );
         }
 
         // Invalidate any prior active OTP/token challenges for this user + purpose
