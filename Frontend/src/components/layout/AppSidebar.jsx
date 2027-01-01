@@ -13,6 +13,7 @@ function AppSidebar({ collapsed }) {
   return (
     <aside
       aria-label="Sidebar"
+      data-tour="sidebar-nav"
       className={cn(
         'hidden lg:flex lg:flex-col sticky top-0 h-screen shrink-0',
         'border-r border-border bg-surface text-foreground',

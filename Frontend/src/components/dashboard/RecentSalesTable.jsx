@@ -85,6 +85,7 @@ function RecentSalesTable({
   return (
     <section
       id="sales-history"
+      data-tour="sales-history"
       aria-labelledby="recent-sales-heading"
       className="flex min-w-0 scroll-mt-20 flex-col overflow-hidden rounded-md border border-border bg-surface"
     >

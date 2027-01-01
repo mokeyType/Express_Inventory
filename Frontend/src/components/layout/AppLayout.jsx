@@ -2,6 +2,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { ErrorBoundary, Skeleton } from '@/components/ui'
 import { PendingSalesProvider } from '@/context/PendingSalesContext'
+import { DemoProvider } from '@/context/DemoContext'
 import { AppHeader } from './AppHeader'
 import { AppSidebar } from './AppSidebar'
 import { MobileSidebar } from './MobileSidebar'
@@ -76,6 +77,7 @@ function AppLayout() {
 
   return (
     <PendingSalesProvider>
+      <DemoProvider>
       <div className="flex min-h-screen w-full overflow-x-clip bg-canvas text-foreground">
         <a
           href="#main-content"
@@ -103,6 +105,7 @@ function AppLayout() {
           </PageContainer>
         </div>
       </div>
+      </DemoProvider>
     </PendingSalesProvider>
   )
 }

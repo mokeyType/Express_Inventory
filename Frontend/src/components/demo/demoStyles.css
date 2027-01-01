@@ -1,0 +1,154 @@
+/* ExpressInventory theme overrides for Driver.js guided product tour */
+
+.driver-overlay {
+  opacity: 0.62;
+}
+
+.driver-popover.ei-driver-popover {
+  max-width: 360px;
+  width: min(360px, calc(100vw - 24px));
+  padding: 18px 20px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-dialog);
+  font-family: var(--font-sans);
+}
+
+.driver-popover.ei-driver-popover .driver-popover-title {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--color-text);
+  padding-right: 24px;
+}
+
+.driver-popover.ei-driver-popover .driver-popover-description {
+  margin-top: 8px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--color-text-secondary);
+}
+
+.driver-popover.ei-driver-popover .ei-tour-phase {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background-color: var(--color-primary-subtle);
+  color: var(--color-primary);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.driver-popover.ei-driver-popover .ei-tour-bullets {
+  margin: 8px 0 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.driver-popover.ei-driver-popover .ei-tour-note {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.driver-popover.ei-driver-popover .driver-popover-close-btn {
+  top: 12px;
+  right: 12px;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.driver-popover.ei-driver-popover .driver-popover-close-btn:hover {
+  background-color: var(--color-surface-subtle);
+  color: var(--color-text);
+}
+
+.driver-popover.ei-driver-popover .driver-popover-footer {
+  margin-top: 16px;
+  gap: 10px;
+}
+
+.driver-popover.ei-driver-popover .driver-popover-progress-text {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.driver-popover.ei-driver-popover .driver-popover-navigation-btns {
+  gap: 8px;
+}
+
+.driver-popover.ei-driver-popover .driver-popover-prev-btn,
+.driver-popover.ei-driver-popover .driver-popover-next-btn {
+  text-shadow: none;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.driver-popover.ei-driver-popover .driver-popover-prev-btn {
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-strong);
+}
+
+.driver-popover.ei-driver-popover .driver-popover-prev-btn:hover {
+  background-color: var(--color-surface-subtle);
+}
+
+.driver-popover.ei-driver-popover .driver-popover-next-btn {
+  background-color: var(--color-primary);
+  color: var(--color-primary-foreground);
+  border: 1px solid var(--color-primary);
+}
+
+.driver-popover.ei-driver-popover .driver-popover-next-btn:hover {
+  background-color: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
+}
+
+.driver-popover.ei-driver-popover .driver-popover-arrow-side-left.driver-popover-arrow {
+  border-left-color: var(--color-surface);
+}
+.driver-popover.ei-driver-popover .driver-popover-arrow-side-right.driver-popover-arrow {
+  border-right-color: var(--color-surface);
+}
+.driver-popover.ei-driver-popover .driver-popover-arrow-side-top.driver-popover-arrow {
+  border-top-color: var(--color-surface);
+}
+.driver-popover.ei-driver-popover .driver-popover-arrow-side-bottom.driver-popover-arrow {
+  border-bottom-color: var(--color-surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .driver-active-element,
+  .driver-overlay,
+  .driver-popover.ei-driver-popover {
+    transition: none !important;
+    animation: none !important;
+  }
+}

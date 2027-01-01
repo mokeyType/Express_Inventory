@@ -15,6 +15,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
 import org.springframework.stereotype.Component;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
@@ -81,6 +82,7 @@ public class OAuthSuccessHandler extends SimpleUrlAuthenticationSuccessHandler {
             newUser.setGoogleId(googleSub);
             newUser.setTokenVersion(0);
             newUser.setLastGoogleAuthAt(LocalDateTime.now());
+            newUser.setShowDemoOnLogin(true);
 
             try {
                 user = userRepository.saveAndFlush(newUser);
@@ -128,7 +130,11 @@ public class OAuthSuccessHandler extends SimpleUrlAuthenticationSuccessHandler {
         clearAuthenticationAttributes(request);
 
         log.info("OAuth login complete for user {}", user.getId());
-        response.sendRedirect(successRedirect);
+        String redirectUrl = UriComponentsBuilder.fromUriString(successRedirect)
+                .replaceQueryParam("login", "1")
+                .build()
+                .toUriString();
+        response.sendRedirect(redirectUrl);
     }
 
     private void clearOAuthCookie(HttpServletResponse response) {

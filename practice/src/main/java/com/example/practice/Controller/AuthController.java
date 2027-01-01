@@ -126,7 +126,8 @@ public class AuthController {
                 user.getName(),
                 user.getEmail(),
                 user.getId(),
-                user.getAuthProvider().name()
+                user.getAuthProvider().name(),
+                user.isShowDemoOnLogin()
         ));
     }
 

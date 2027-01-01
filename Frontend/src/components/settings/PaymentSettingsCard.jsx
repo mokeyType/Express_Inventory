@@ -93,7 +93,7 @@ function PaymentSettingsCard() {
   }
 
   return (
-    <Card>
+    <Card data-tour="settings-payment">
       <CardHeader>
         <div className="flex items-start justify-between gap-3">
           <div className="flex flex-col gap-1">

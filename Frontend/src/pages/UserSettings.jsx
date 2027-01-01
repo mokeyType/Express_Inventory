@@ -4,6 +4,7 @@ import { useAuth } from '@/context/useAuth'
 import { useTheme } from '@/context/useTheme'
 import PaymentSettingsCard from '@/components/settings/PaymentSettingsCard'
 import SecuritySettingsCard from '@/components/settings/SecuritySettingsCard'
+import DemoSettingsCard from '@/components/settings/DemoSettingsCard'
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui'
 import { cn } from '@/lib/utils'
 
@@ -89,6 +90,9 @@ function UserSettings() {
 
       {/* Payment Settings (Cash & UPI) */}
       <PaymentSettingsCard />
+
+      {/* Guided Product Demo & Tutorials */}
+      <DemoSettingsCard />
 
       {/* Theme preference */}
       <Card>

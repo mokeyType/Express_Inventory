@@ -48,6 +48,9 @@ public class User implements UserDetails {
     @Column(name = "last_google_auth_at")
     private LocalDateTime lastGoogleAuthAt;
 
+    @Column(name = "show_demo_on_login", nullable = false, columnDefinition = "boolean default true")
+    private Boolean showDemoOnLogin = true;
+
     public enum Role {
         USER
     }
@@ -105,6 +108,11 @@ public class User implements UserDetails {
 
     public LocalDateTime getLastGoogleAuthAt() { return lastGoogleAuthAt; }
     public void setLastGoogleAuthAt(LocalDateTime lastGoogleAuthAt) { this.lastGoogleAuthAt = lastGoogleAuthAt; }
+
+    public boolean isShowDemoOnLogin() { return showDemoOnLogin == null || showDemoOnLogin; }
+    public void setShowDemoOnLogin(Boolean showDemoOnLogin) {
+        this.showDemoOnLogin = showDemoOnLogin == null ? true : showDemoOnLogin;
+    }
 
     public boolean hasPasswordConfigured() {
         return password != null && !password.isBlank();

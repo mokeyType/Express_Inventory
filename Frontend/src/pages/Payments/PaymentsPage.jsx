@@ -110,7 +110,7 @@ function PaymentsPage() {
         </p>
       </div>
 
-      <div className="overflow-hidden rounded-md border border-border bg-surface">
+      <div data-tour="payments-overview" className="overflow-hidden rounded-md border border-border bg-surface">
         <div className="flex flex-wrap items-center gap-2.5 p-4">
           <Select
             value={paymentMethod}

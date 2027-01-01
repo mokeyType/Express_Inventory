@@ -39,6 +39,7 @@ function AppHeader({ sidebarCollapsed, onToggleSidebar, onOpenMobileMenu }) {
           variant="ghost"
           size="icon"
           className="lg:hidden"
+          data-tour="mobile-menu-btn"
           onClick={onOpenMobileMenu}
           aria-label="Open navigation menu"
         >

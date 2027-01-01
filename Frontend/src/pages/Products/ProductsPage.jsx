@@ -353,6 +353,7 @@ function ProductsPage() {
         </div>
 
         <Button
+          data-tour="add-product"
           onClick={handleOpenAddDrawer}
           disabled={isSavingProduct}
           className="w-full sm:w-auto"
@@ -381,8 +382,8 @@ function ProductsPage() {
       />
 
       {/* Main toolbar + data table container */}
-      <div className="overflow-hidden rounded-md border border-border bg-surface">
-        <div className="p-4">
+      <div data-tour="products-table" className="overflow-hidden rounded-md border border-border bg-surface">
+        <div data-tour="products-toolbar" className="p-4">
           <ProductFilters
             stockView={stockView}
             searchInput={searchInput}

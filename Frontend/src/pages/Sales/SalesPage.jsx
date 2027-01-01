@@ -503,6 +503,7 @@ function SalesPage() {
 
       {/* Two-column desktop POS workspace */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)] lg:items-start">
+        <div data-tour="sales-catalog" className="min-w-0">
         <ProductCatalog
           products={catalogPage.content}
           page={page}
@@ -527,10 +528,12 @@ function SalesPage() {
           onPageChange={setPage}
           onAddProduct={handleAddProduct}
         />
+        </div>
 
         {/* Desktop sticky Current sale panel */}
         <aside
           aria-label="Current sale"
+          data-tour="current-sale-panel"
           className="hidden overflow-hidden rounded-md border border-border bg-surface lg:sticky lg:top-[76px] lg:flex lg:max-h-[calc(100vh-100px)] lg:flex-col"
         >
           <CurrentSalePanel
@@ -553,7 +556,7 @@ function SalesPage() {
       </div>
 
       {/* Mobile persistent bottom bar */}
-      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-border bg-surface px-4 py-3 lg:hidden">
+      <div data-tour="mobile-cart-bar" className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-border bg-surface px-4 py-3 lg:hidden">
         <div className="flex min-w-0 flex-col leading-tight">
           <span className="text-[12px] text-muted-foreground tabular-nums">
             {summary.totalQuantity} {summary.totalQuantity === 1 ? 'item' : 'items'}

@@ -94,7 +94,7 @@ function PendingSalesPage() {
       </div>
 
       {/* Summary strip */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div data-tour="pending-sales-overview" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Card className="p-4">
           <p className="text-[12px] text-muted-foreground">Pending sales</p>
           <p className="mt-1 text-[22px] font-semibold text-foreground tabular-nums">

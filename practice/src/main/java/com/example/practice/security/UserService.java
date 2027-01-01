@@ -5,6 +5,8 @@ import com.example.practice.Entity.User.AuthProvider;
 import com.example.practice.Entity.VerificationPurpose;
 import com.example.practice.Repo.UserRepo;
 import com.example.practice.dto.ChangePasswordRequest;
+import com.example.practice.dto.DemoPreferenceRequest;
+import com.example.practice.dto.DemoPreferenceResponse;
 import com.example.practice.dto.LoginRequest;
 import com.example.practice.dto.LoginResponse;
 import com.example.practice.dto.OtpSendResponse;
@@ -75,6 +77,7 @@ public class UserService {
         user.setAuthProvider(AuthProvider.LOCAL);
         user.setRole(User.Role.USER);
         user.setTokenVersion(0);
+        user.setShowDemoOnLogin(true);
 
         User saved;
         try {
@@ -96,7 +99,8 @@ public class UserService {
                 saved.getName(),
                 saved.getEmail(),
                 saved.getId(),
-                saved.getAuthProvider().name()
+                saved.getAuthProvider().name(),
+                saved.isShowDemoOnLogin()
         );
     }
 
@@ -131,7 +135,8 @@ public class UserService {
                 user.getName(),
                 user.getEmail(),
                 user.getId(),
-                user.getAuthProvider().name()
+                user.getAuthProvider().name(),
+                user.isShowDemoOnLogin()
         );
     }
 
@@ -258,6 +263,17 @@ public class UserService {
                 saved.getId(), saved.getTokenVersion());
 
         return new SecurityStatusResponse(true, saved.hasGoogleLinked());
+    }
+
+    @Transactional(timeout = 15)
+    public DemoPreferenceResponse updateDemoPreference(DemoPreferenceRequest request) {
+        User current = authUtil.getCurrentUser();
+        User user = userRepo.findWithLockById(current.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("User account no longer exists."));
+        user.setShowDemoOnLogin(request.getShowDemoOnLogin());
+        User saved = userRepo.saveAndFlush(user);
+        log.info("Updated demo preference for user {} to {}", saved.getId(), saved.isShowDemoOnLogin());
+        return new DemoPreferenceResponse(saved.isShowDemoOnLogin());
     }
 
     public void logout(HttpServletResponse response) {

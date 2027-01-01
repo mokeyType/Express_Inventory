@@ -503,46 +503,50 @@ function DashboardPage() {
         </div>
       )}
 
-      <DashboardCards
-        metrics={overviewMetrics}
-        rangeCaption={rangeCaption}
-        isComplete={rangeResult.isComplete}
-        salesLoading={salesLoading}
-        salesError={salesError}
-        lowStockCount={inventoryCounts.lowStock}
-        inventoryLoading={inventoryLoading}
-        inventoryError={inventoryError}
-      />
+      <div data-tour="dashboard-overview">
+        <DashboardCards
+          metrics={overviewMetrics}
+          rangeCaption={rangeCaption}
+          isComplete={rangeResult.isComplete}
+          salesLoading={salesLoading}
+          salesError={salesError}
+          lowStockCount={inventoryCounts.lowStock}
+          inventoryLoading={inventoryLoading}
+          inventoryError={inventoryError}
+        />
+      </div>
 
       {/* Primary revenue chart */}
-      <RevenueChart
-        data={dailySeries}
-        totalRevenue={overviewMetrics.totalRevenue}
-        rangeCaption={rangeCaption}
-        isComplete={rangeResult.isComplete}
-        loading={salesLoading}
-        error={salesError}
-        onRetry={handleRetrySales}
-      />
-
-      {/* Secondary analytics + current inventory alerts */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <SalesVolumeChart
+      <div data-tour="dashboard-analytics" className="flex flex-col gap-5">
+        <RevenueChart
           data={dailySeries}
+          totalRevenue={overviewMetrics.totalRevenue}
           rangeCaption={rangeCaption}
+          isComplete={rangeResult.isComplete}
           loading={salesLoading}
           error={salesError}
           onRetry={handleRetrySales}
         />
 
-        <LowStockCard
-          products={lowStockProducts}
-          totalLowStock={inventoryCounts.lowStock}
-          totalProducts={inventoryCounts.total}
-          loading={inventoryLoading}
-          error={inventoryError}
-          onRetry={handleRetryInventory}
-        />
+        {/* Secondary analytics + current inventory alerts */}
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <SalesVolumeChart
+            data={dailySeries}
+            rangeCaption={rangeCaption}
+            loading={salesLoading}
+            error={salesError}
+            onRetry={handleRetrySales}
+          />
+
+          <LowStockCard
+            products={lowStockProducts}
+            totalLowStock={inventoryCounts.lowStock}
+            totalProducts={inventoryCounts.total}
+            loading={inventoryLoading}
+            error={inventoryError}
+            onRetry={handleRetryInventory}
+          />
+        </div>
       </div>
 
       {/* Full-width recent sales & preserved sales history filters */}

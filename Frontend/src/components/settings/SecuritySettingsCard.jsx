@@ -258,7 +258,7 @@ function SecuritySettingsCard() {
   }
 
   return (
-    <Card>
+    <Card data-tour="settings-security">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" />
