@@ -27,7 +27,9 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             "/auth/login", 20,
             "/auth/register", 15,
             "/auth/set-password", 10,
-            "/auth/change-password", 10
+            "/auth/change-password", 10,
+            "/auth/password/otp/send", 10,
+            "/auth/password/otp/verify", 15
     );
 
     private final ConcurrentHashMap<String, Bucket> buckets = new ConcurrentHashMap<>();

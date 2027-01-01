@@ -2,10 +2,14 @@ package com.example.practice.security;
 
 import com.example.practice.Entity.User;
 import com.example.practice.Entity.User.AuthProvider;
+import com.example.practice.Entity.VerificationPurpose;
 import com.example.practice.Repo.UserRepo;
 import com.example.practice.dto.ChangePasswordRequest;
 import com.example.practice.dto.LoginRequest;
 import com.example.practice.dto.LoginResponse;
+import com.example.practice.dto.OtpSendResponse;
+import com.example.practice.dto.OtpVerifyRequest;
+import com.example.practice.dto.OtpVerifyResponse;
 import com.example.practice.dto.RegisterRequest;
 import com.example.practice.dto.SecurityStatusResponse;
 import com.example.practice.dto.SetPasswordRequest;
@@ -15,13 +19,13 @@ import com.example.practice.exception.ConflictException;
 import com.example.practice.exception.ResourceNotFoundException;
 import com.example.practice.exception.WrongAuthProviderException;
 import com.example.practice.service.EmailService;
+import com.example.practice.service.VerificationService;
 import com.example.practice.util.PasswordPolicy;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.AuthenticationException;
@@ -29,13 +33,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
-
 @Service
 public class UserService {
 
     private static final Logger log = LoggerFactory.getLogger(UserService.class);
-    static final int RECENT_GOOGLE_AUTH_MINUTES = 15;
 
     @Autowired
     private UserRepo userRepo;
@@ -54,6 +55,9 @@ public class UserService {
 
     @Autowired
     private EmailService emailService;
+
+    @Autowired
+    private VerificationService verificationService;
 
     @Autowired
     private AuthUtil authUtil;
@@ -103,8 +107,6 @@ public class UserService {
         User user = userRepo.findByEmail(normalizedEmail)
                 .orElseThrow(() -> new AuthenticationFailedException("Invalid email or password"));
 
-        // Allow Google-registered users to log in with email/password once they have set a password.
-        // Return the same generic 401 message when no password exists to avoid account enumeration.
         if (!user.hasPasswordConfigured()) {
             throw new AuthenticationFailedException("Invalid email or password");
         }
@@ -141,13 +143,32 @@ public class UserService {
 
         return new SecurityStatusResponse(
                 fresh.hasPasswordConfigured(),
-                fresh.hasGoogleLinked(),
-                isRecentGoogleAuth(fresh)
+                fresh.hasGoogleLinked()
+        );
+    }
+
+    public OtpSendResponse sendSetPasswordOtp(String sessionHash) {
+        User current = authUtil.getCurrentUser();
+        return verificationService.sendOtp(current.getId(), sessionHash, VerificationPurpose.SET_PASSWORD);
+    }
+
+    public OtpVerifyResponse verifySetPasswordOtp(OtpVerifyRequest request, String sessionHash) {
+        User current = authUtil.getCurrentUser();
+        return verificationService.verifyOtp(
+                current.getId(),
+                sessionHash,
+                VerificationPurpose.SET_PASSWORD,
+                request.getChallengeId(),
+                request.getOtp()
         );
     }
 
     @Transactional(timeout = 15)
-    public SecurityStatusResponse setPassword(SetPasswordRequest request, HttpServletResponse response) {
+    public SecurityStatusResponse setPassword(
+            SetPasswordRequest request,
+            String sessionHash,
+            HttpServletResponse response
+    ) {
         User current = authUtil.getCurrentUser();
         User user = userRepo.findWithLockById(current.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("User account no longer exists."));
@@ -157,12 +178,17 @@ public class UserService {
                     "A password is already configured for this account. Use Update Password instead.");
         }
 
-        if (!isRecentGoogleAuth(user)) {
-            throw new AccessDeniedException(
-                    "Please sign in with Google again before creating a password.");
-        }
-
+        // Validate password rules BEFORE consuming the single-use verification token
+        // so simple typos don't burn the user's verified OTP token unnecessarily.
         PasswordPolicy.validateNewPassword(request.getNewPassword(), request.getConfirmPassword());
+
+        // Atomically validate and consume verification token inside this same DB transaction.
+        verificationService.consumeVerificationToken(
+                user,
+                sessionHash,
+                VerificationPurpose.SET_PASSWORD,
+                request.getVerificationToken()
+        );
 
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         user.setTokenVersion(user.getTokenVersion() + 1);
@@ -170,13 +196,17 @@ public class UserService {
 
         // Rotate JWT cookie for this verified session; all older JWTs fail tv check immediately.
         jwtCookieService.addJwtCookie(response, jwtService.generateToken(saved));
-        log.info("Password created for user {} (tokenVersion={})", saved.getId(), saved.getTokenVersion());
+        log.info("Password created via Email OTP for user {} (tokenVersion={})",
+                saved.getId(), saved.getTokenVersion());
 
-        return new SecurityStatusResponse(true, saved.hasGoogleLinked(), isRecentGoogleAuth(saved));
+        return new SecurityStatusResponse(true, saved.hasGoogleLinked());
     }
 
     @Transactional(timeout = 15)
-    public SecurityStatusResponse changePassword(ChangePasswordRequest request, HttpServletResponse response) {
+    public SecurityStatusResponse changePassword(
+            ChangePasswordRequest request,
+            HttpServletResponse response
+    ) {
         User current = authUtil.getCurrentUser();
         User user = userRepo.findWithLockById(current.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("User account no longer exists."));
@@ -201,20 +231,14 @@ public class UserService {
         user.setTokenVersion(user.getTokenVersion() + 1);
         User saved = userRepo.saveAndFlush(user);
 
-        // Rotate JWT cookie for this verified session; all older JWTs fail tv check immediately.
         jwtCookieService.addJwtCookie(response, jwtService.generateToken(saved));
         log.info("Password updated for user {} (tokenVersion={})", saved.getId(), saved.getTokenVersion());
 
-        return new SecurityStatusResponse(true, saved.hasGoogleLinked(), isRecentGoogleAuth(saved));
+        return new SecurityStatusResponse(true, saved.hasGoogleLinked());
     }
 
     public void logout(HttpServletResponse response) {
         jwtCookieService.clearJwtCookie(response);
-    }
-
-    private boolean isRecentGoogleAuth(User user) {
-        return user.getLastGoogleAuthAt() != null
-                && user.getLastGoogleAuthAt().isAfter(LocalDateTime.now().minusMinutes(RECENT_GOOGLE_AUTH_MINUTES));
     }
 
     private void throwExistingEmailException(User existing) {

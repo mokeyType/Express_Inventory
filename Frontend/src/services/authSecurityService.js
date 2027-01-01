@@ -14,11 +14,34 @@ export const authSecurityService = {
     }
   },
 
-  setPassword: async ({ newPassword, confirmPassword }) => {
+  sendPasswordOtp: async () => {
+    try {
+      const response = await api.post('/auth/password/otp/send')
+      return response.data
+    } catch (error) {
+      throw new Error(getNormalizedErrorMessage(error, 'Unable to send verification code.'), {
+        cause: error,
+      })
+    }
+  },
+
+  verifyPasswordOtp: async ({ challengeId, otp }) => {
+    try {
+      const response = await api.post('/auth/password/otp/verify', { challengeId, otp })
+      return response.data
+    } catch (error) {
+      throw new Error(getNormalizedErrorMessage(error, 'Unable to verify code.'), {
+        cause: error,
+      })
+    }
+  },
+
+  setPassword: async ({ newPassword, confirmPassword, verificationToken }) => {
     try {
       const response = await api.post('/auth/set-password', {
         newPassword,
         confirmPassword,
+        verificationToken,
       })
       return response.data
     } catch (error) {

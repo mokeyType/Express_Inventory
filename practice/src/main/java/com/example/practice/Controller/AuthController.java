@@ -5,12 +5,17 @@ import com.example.practice.Repo.UserRepo;
 import com.example.practice.dto.ChangePasswordRequest;
 import com.example.practice.dto.LoginRequest;
 import com.example.practice.dto.LoginResponse;
+import com.example.practice.dto.OtpSendResponse;
+import com.example.practice.dto.OtpVerifyRequest;
+import com.example.practice.dto.OtpVerifyResponse;
 import com.example.practice.dto.RegisterRequest;
 import com.example.practice.dto.SecurityStatusResponse;
 import com.example.practice.dto.SetPasswordRequest;
+import com.example.practice.security.SessionTokenUtil;
 import com.example.practice.security.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -28,7 +33,7 @@ import java.util.Optional;
 
 @RestController
 @RequestMapping("/auth")
-@Tag(name = "Authentication", description = "Register, login, session, and password management")
+@Tag(name = "Authentication", description = "Register, login, session, OTP verification, and password management")
 public class AuthController {
 
     private final UserService service;
@@ -61,12 +66,30 @@ public class AuthController {
         return ResponseEntity.ok(service.getSecurityStatus());
     }
 
-    @Operation(summary = "Create a password for an authenticated account that has no password yet")
+    @Operation(summary = "Send a 6-digit email OTP to verify first-time password creation")
+    @PostMapping("/password/otp/send")
+    public ResponseEntity<OtpSendResponse> sendPasswordOtp(HttpServletRequest request) {
+        String sessionHash = SessionTokenUtil.extractSessionHash(request);
+        return ResponseEntity.ok(service.sendSetPasswordOtp(sessionHash));
+    }
+
+    @Operation(summary = "Verify the 6-digit email OTP and receive a single-use verification token")
+    @PostMapping("/password/otp/verify")
+    public ResponseEntity<OtpVerifyResponse> verifyPasswordOtp(
+            @Valid @RequestBody OtpVerifyRequest request,
+            HttpServletRequest httpRequest) {
+        String sessionHash = SessionTokenUtil.extractSessionHash(httpRequest);
+        return ResponseEntity.ok(service.verifySetPasswordOtp(request, sessionHash));
+    }
+
+    @Operation(summary = "Create a password using a verified single-use email OTP token")
     @PostMapping("/set-password")
     public ResponseEntity<SecurityStatusResponse> setPassword(
             @Valid @RequestBody SetPasswordRequest request,
+            HttpServletRequest httpRequest,
             HttpServletResponse response) {
-        return ResponseEntity.ok(service.setPassword(request, response));
+        String sessionHash = SessionTokenUtil.extractSessionHash(httpRequest);
+        return ResponseEntity.ok(service.setPassword(request, sessionHash, response));
     }
 
     @Operation(summary = "Update password for an authenticated account with an existing password")
