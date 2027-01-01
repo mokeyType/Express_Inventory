@@ -41,6 +41,10 @@ export function getNormalizedErrorMessage(error, fallback = 'Something went wron
         ? response.data.error.trim()
         : ''
 
+  if (status === 503 && serverMessage) {
+    return serverMessage
+  }
+
   if (status >= 500) {
     return 'The server encountered an error. Please try again in a moment.'
   }

@@ -116,6 +116,10 @@ public class VerificationService {
             throw new ConflictException(
                     "A password is already configured for this account. Use Update Password instead.");
         }
+        if (purpose == VerificationPurpose.CHANGE_PASSWORD && !user.hasPasswordConfigured()) {
+            throw new ConflictException(
+                    "No password is configured for this account. Use Create Password instead.");
+        }
 
         String recipientEmail = user.getEmail();
         if (recipientEmail == null || recipientEmail.isBlank()) {

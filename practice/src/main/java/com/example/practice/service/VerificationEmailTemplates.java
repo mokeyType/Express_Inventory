@@ -11,13 +11,14 @@ public final class VerificationEmailTemplates {
 
     public static String subject(VerificationPurpose purpose) {
         return switch (purpose) {
-            case SET_PASSWORD -> "Verify your ExpressInventory account";
+            case SET_PASSWORD, CHANGE_PASSWORD -> "Verify your ExpressInventory account";
         };
     }
 
     public static String plainText(String code, VerificationPurpose purpose) {
         String actionText = switch (purpose) {
             case SET_PASSWORD -> "Use this code to create a password for your ExpressInventory account.";
+            case CHANGE_PASSWORD -> "Use this code to update the password for your ExpressInventory account.";
         };
         return "Your verification code is:\n\n"
                 + code + "\n\n"
@@ -30,6 +31,7 @@ public final class VerificationEmailTemplates {
     public static String html(String code, VerificationPurpose purpose) {
         String actionText = switch (purpose) {
             case SET_PASSWORD -> "Use this code to create a password for your ExpressInventory account.";
+            case CHANGE_PASSWORD -> "Use this code to update the password for your ExpressInventory account.";
         };
         return """
                 <!DOCTYPE html>

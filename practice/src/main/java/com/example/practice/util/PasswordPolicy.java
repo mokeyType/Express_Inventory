@@ -7,30 +7,48 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Shared password policy for password creation and updates:
- * - Minimum 15 characters (supports passphrases with spaces and special chars)
- * - Maximum 72 UTF-8 bytes (BCrypt hard limit; never silently truncated)
- * - Rejects well-known common/compromised passwords
+ * Shared password policy matching registration constraints:
+ * - Minimum 8 characters, maximum 72 characters / 72 UTF-8 bytes (BCrypt hard limit)
+ * - Supports spaces and symbols
+ * - Rejects whitespace-only, single-repeated-character, and well-known common passwords
  */
 public final class PasswordPolicy {
 
-    public static final int MIN_LENGTH = 15;
+    public static final int MIN_LENGTH = 8;
     public static final int MAX_UTF8_BYTES = 72;
 
     private static final Set<String> COMMON_PASSWORDS = Set.of(
+            "password",
+            "password1",
+            "password123",
+            "password1234",
             "password1234567",
             "password12345678",
+            "12345678",
+            "123456789",
+            "1234567890",
             "123456789012345",
             "1234567890123456",
+            "qwerty12",
+            "qwerty123",
+            "qwertyui",
+            "qwertyuiop",
             "qwertyuiopasdfg",
             "qwertyuiopasdfgh",
+            "letmein1",
             "letmein12345678",
+            "welcome1",
             "welcome12345678",
+            "iloveyou",
             "iloveyou1234567",
             "expressinventory",
+            "admin123",
             "admin1234567890",
+            "changeme",
             "changeme1234567",
+            "aaaaaaaa",
             "aaaaaaaaaaaaaaa",
+            "00000000",
             "000000000000000"
     );
 

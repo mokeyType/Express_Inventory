@@ -51,12 +51,13 @@ export const authSecurityService = {
     }
   },
 
-  changePassword: async ({ currentPassword, newPassword, confirmPassword }) => {
+  changePassword: async ({ currentPassword, newPassword, confirmPassword, verificationToken }) => {
     try {
       const response = await api.put('/auth/change-password', {
         currentPassword,
         newPassword,
         confirmPassword,
+        verificationToken,
       })
       return response.data
     } catch (error) {

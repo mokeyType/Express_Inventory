@@ -17,7 +17,8 @@ import { OtpInput } from './OtpInput'
 import { authSecurityService } from '@/services/authSecurityService'
 import { isAbortError } from '@/services/salesService'
 
-const MIN_PASSWORD_LENGTH = 15
+const MIN_PASSWORD_LENGTH = 8
+const MAX_PASSWORD_LENGTH = 72
 const MAX_PASSWORD_UTF8_BYTES = 72
 
 function getUtf8ByteLength(value) {
@@ -29,7 +30,7 @@ function validateNewPassword(newPassword, confirmPassword) {
   if (!newPassword) {
     errors.newPassword = 'New password is required.'
   } else if (newPassword.length < MIN_PASSWORD_LENGTH) {
-    errors.newPassword = `Password must be at least ${MIN_PASSWORD_LENGTH} characters long.`
+    errors.newPassword = `Password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters.`
   } else if (getUtf8ByteLength(newPassword) > MAX_PASSWORD_UTF8_BYTES) {
     errors.newPassword = `Password must not exceed ${MAX_PASSWORD_UTF8_BYTES} bytes.`
   } else if (!newPassword.trim()) {
@@ -50,8 +51,8 @@ function SecuritySettingsCard() {
   const [loadError, setLoadError] = useState('')
   const [status, setStatus] = useState({ hasPassword: false, googleConnected: false })
 
-  // Create password flow: 'idle' | 'otp' | 'set'
-  const [createStep, setCreateStep] = useState('idle')
+  // Shared OTP verification flow for both Create Password and Update Password: 'idle' | 'otp' | 'form'
+  const [flowStep, setFlowStep] = useState('idle')
   const [challengeId, setChallengeId] = useState('')
   const [maskedEmail, setMaskedEmail] = useState('')
   const [otp, setOtp] = useState('')
@@ -59,8 +60,7 @@ function SecuritySettingsCard() {
   // Kept strictly in component memory — never written to storage.
   const [verificationToken, setVerificationToken] = useState('')
 
-  // Update password flow
-  const [updateFormOpen, setUpdateFormOpen] = useState(false)
+  // Update password field
   const [currentPassword, setCurrentPassword] = useState('')
 
   // Shared new password fields
@@ -71,13 +71,12 @@ function SecuritySettingsCard() {
   const [submitting, setSubmitting] = useState(false)
 
   const clearAllSensitiveState = useCallback(() => {
-    setCreateStep('idle')
+    setFlowStep('idle')
     setChallengeId('')
     setMaskedEmail('')
     setOtp('')
     setResendCountdown(0)
     setVerificationToken('')
-    setUpdateFormOpen(false)
     setCurrentPassword('')
     setNewPassword('')
     setConfirmPassword('')
@@ -149,7 +148,7 @@ function SecuritySettingsCard() {
       setChallengeId(res.challengeId)
       setMaskedEmail(res.maskedEmail || 'your email')
       setResendCountdown(Number(res.resendAfter ?? 60))
-      setCreateStep('otp')
+      setFlowStep('otp')
       toast.success(`Verification code sent to ${res.maskedEmail || 'your registered email'}`)
     } catch (error) {
       setApiError(error?.message || 'Unable to send verification code.')
@@ -172,8 +171,12 @@ function SecuritySettingsCard() {
       const res = await authSecurityService.verifyPasswordOtp({ challengeId, otp })
       setVerificationToken(res.verificationToken)
       setOtp('')
-      setCreateStep('set')
-      toast.success('Email verified. You can now create your password.')
+      setFlowStep('form')
+      toast.success(
+        status.hasPassword
+          ? 'Email verified. You can now update your password.'
+          : 'Email verified. You can now create your password.',
+      )
     } catch (error) {
       setApiError(error?.message || 'Verification failed. Please check the code and try again.')
     } finally {
@@ -208,7 +211,7 @@ function SecuritySettingsCard() {
       if (/expired|invalid|already been used/i.test(msg)) {
         // Token expired or consumed — restart verification cleanly
         setVerificationToken('')
-        setCreateStep('idle')
+        setFlowStep('idle')
       }
       setApiError(msg)
     } finally {
@@ -237,12 +240,18 @@ function SecuritySettingsCard() {
         currentPassword,
         newPassword,
         confirmPassword,
+        verificationToken,
       })
       clearAllSensitiveState()
       toast.success('Password updated successfully. Earlier sessions have been invalidated.')
       await fetchSecurityStatus()
     } catch (error) {
-      setApiError(error?.message || 'Unable to update password.')
+      const msg = error?.message || 'Unable to update password.'
+      if (/expired|invalid|already been used/i.test(msg)) {
+        setVerificationToken('')
+        setFlowStep('idle')
+      }
+      setApiError(msg)
     } finally {
       setSubmitting(false)
     }
@@ -295,29 +304,26 @@ function SecuritySettingsCard() {
                   </p>
                 </div>
 
-                {!status.hasPassword && createStep === 'idle' && (
-                  <Button size="sm" onClick={handleSendOtp} disabled={submitting}>
-                    {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                    <span>{submitting ? 'Sending code…' : 'Create Password'}</span>
-                  </Button>
-                )}
-
-                {status.hasPassword && !updateFormOpen && (
+                {flowStep === 'idle' && (
                   <Button
-                    variant="outline"
+                    variant={status.hasPassword ? 'outline' : 'default'}
                     size="sm"
-                    onClick={() => {
-                      setApiError('')
-                      setFieldErrors({})
-                      setUpdateFormOpen(true)
-                    }}
+                    onClick={handleSendOtp}
+                    disabled={submitting}
                   >
-                    Update Password
+                    {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                    <span>
+                      {submitting
+                        ? 'Sending code…'
+                        : status.hasPassword
+                          ? 'Update Password'
+                          : 'Create Password'}
+                    </span>
                   </Button>
                 )}
               </div>
 
-              {apiError && createStep === 'idle' && !updateFormOpen && (
+              {apiError && flowStep === 'idle' && (
                 <div
                   role="alert"
                   className="flex items-start gap-2 rounded-sm border border-error-border bg-error-subtle px-3 py-2 text-[13px] text-error"
@@ -327,8 +333,8 @@ function SecuritySettingsCard() {
                 </div>
               )}
 
-              {/* Step 2: Verify Email via 6-digit OTP */}
-              {!status.hasPassword && createStep === 'otp' && (
+              {/* Step 2: Verify Email via 6-digit OTP (Create & Update Password) */}
+              {flowStep === 'otp' && (
                 <form
                   onSubmit={handleVerifyOtp}
                   className="flex flex-col gap-4 border-t border-border pt-4"
@@ -383,7 +389,7 @@ function SecuritySettingsCard() {
               )}
 
               {/* Step 3: Create Password after OTP verification */}
-              {!status.hasPassword && createStep === 'set' && (
+              {!status.hasPassword && flowStep === 'form' && (
                 <form
                   onSubmit={handleSetPassword}
                   noValidate
@@ -421,7 +427,7 @@ function SecuritySettingsCard() {
                           setFieldErrors((prev) => ({ ...prev, newPassword: '' }))
                           setApiError('')
                         }}
-                        placeholder="At least 15 characters"
+                        placeholder="8 to 72 characters"
                         className="h-10"
                       />
                       {fieldErrors.newPassword ? (
@@ -430,7 +436,7 @@ function SecuritySettingsCard() {
                         </span>
                       ) : (
                         <span className="text-[12px] text-muted-foreground">
-                          Minimum {MIN_PASSWORD_LENGTH} characters (spaces and symbols allowed).
+                          Use {MIN_PASSWORD_LENGTH} to {MAX_PASSWORD_LENGTH} characters (spaces and symbols allowed).
                         </span>
                       )}
                     </div>
@@ -479,13 +485,18 @@ function SecuritySettingsCard() {
                 </form>
               )}
 
-              {/* Existing password update form (no OTP required) */}
-              {status.hasPassword && updateFormOpen && (
+              {/* Step 3: Update Password after OTP verification */}
+              {status.hasPassword && flowStep === 'form' && (
                 <form
                   onSubmit={handleChangePassword}
                   noValidate
                   className="flex flex-col gap-4 border-t border-border pt-4"
                 >
+                  <div className="inline-flex w-fit items-center gap-1.5 rounded-sm border border-success-border bg-success-subtle px-2.5 py-1 text-[12px] font-medium text-success">
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Email verified</span>
+                  </div>
+
                   {apiError && (
                     <div
                       role="alert"
@@ -539,7 +550,7 @@ function SecuritySettingsCard() {
                           setFieldErrors((prev) => ({ ...prev, newPassword: '' }))
                           setApiError('')
                         }}
-                        placeholder="At least 15 characters"
+                        placeholder="8 to 72 characters"
                         className="h-10"
                       />
                       {fieldErrors.newPassword ? (
@@ -548,7 +559,7 @@ function SecuritySettingsCard() {
                         </span>
                       ) : (
                         <span className="text-[12px] text-muted-foreground">
-                          Minimum {MIN_PASSWORD_LENGTH} characters (spaces and symbols allowed).
+                          Use {MIN_PASSWORD_LENGTH} to {MAX_PASSWORD_LENGTH} characters (spaces and symbols allowed).
                         </span>
                       )}
                     </div>

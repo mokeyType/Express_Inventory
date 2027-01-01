@@ -92,8 +92,12 @@ class PasswordManagementIntegrationTest {
     }
 
     private String captureSentOtp(String expectedEmail) {
+        return captureSentOtp(expectedEmail, VerificationPurpose.SET_PASSWORD);
+    }
+
+    private String captureSentOtp(String expectedEmail, VerificationPurpose purpose) {
         ArgumentCaptor<String> codeCaptor = ArgumentCaptor.forClass(String.class);
-        verify(emailService).sendVerificationCode(eq(expectedEmail), codeCaptor.capture(), eq(VerificationPurpose.SET_PASSWORD));
+        verify(emailService).sendVerificationCode(eq(expectedEmail), codeCaptor.capture(), eq(purpose));
         return codeCaptor.getValue();
     }
 
@@ -115,31 +119,31 @@ class PasswordManagementIntegrationTest {
         assertTrue(jwtService.validateToken(oldJwt, googleUser));
 
         // 1. Send OTP to registered email
-        OtpSendResponse sent = userService.sendSetPasswordOtp(sessionHash);
+        OtpSendResponse sent = userService.sendPasswordOtp(sessionHash);
         assertTrue(sent.getMaskedEmail().startsWith("g***@"));
         assertEquals(300, sent.getExpiresIn());
         assertEquals(60, sent.getResendAfter());
         String otp = captureSentOtp(googleUser.getEmail());
 
         // Resend immediately blocked by 60s cooldown
-        assertThrows(TooManyRequestsException.class, () -> userService.sendSetPasswordOtp(sessionHash));
+        assertThrows(TooManyRequestsException.class, () -> userService.sendPasswordOtp(sessionHash));
 
         // 2. Verify OTP in another session fails
         String otherSessionHash = OtpCryptoUtil.sha256Hex("other-session");
         OtpVerifyRequest wrongSession = new OtpVerifyRequest();
         wrongSession.setChallengeId(sent.getChallengeId());
         wrongSession.setOtp(otp);
-        assertThrows(BadRequestException.class, () -> userService.verifySetPasswordOtp(wrongSession, otherSessionHash));
+        assertThrows(BadRequestException.class, () -> userService.verifyPasswordOtp(wrongSession, otherSessionHash));
 
         // 3. Verify OTP succeeds & issues single-use verification token
         OtpVerifyRequest verifyReq = new OtpVerifyRequest();
         verifyReq.setChallengeId(sent.getChallengeId());
         verifyReq.setOtp(otp);
-        OtpVerifyResponse verified = userService.verifySetPasswordOtp(verifyReq, sessionHash);
+        OtpVerifyResponse verified = userService.verifyPasswordOtp(verifyReq, sessionHash);
         assertTrue(verified.isVerified());
 
         // Cannot replay the verified OTP
-        assertThrows(BadRequestException.class, () -> userService.verifySetPasswordOtp(verifyReq, sessionHash));
+        assertThrows(BadRequestException.class, () -> userService.verifyPasswordOtp(verifyReq, sessionHash));
 
         // 4. Create password using single-use token
         long usersBefore = userRepo.count();
@@ -176,15 +180,15 @@ class PasswordManagementIntegrationTest {
 
     @Test
     void wrongOtpIncrementsAttemptsAndInvalidatesAfterFiveFailures() {
-        OtpSendResponse sent = userService.sendSetPasswordOtp(sessionHash);
+        OtpSendResponse sent = userService.sendPasswordOtp(sessionHash);
         OtpVerifyRequest wrong = new OtpVerifyRequest();
         wrong.setChallengeId(sent.getChallengeId());
         wrong.setOtp("000000");
 
         for (int i = 0; i < 4; i++) {
-            assertThrows(BadRequestException.class, () -> userService.verifySetPasswordOtp(wrong, sessionHash));
+            assertThrows(BadRequestException.class, () -> userService.verifyPasswordOtp(wrong, sessionHash));
         }
-        assertThrows(TooManyRequestsException.class, () -> userService.verifySetPasswordOtp(wrong, sessionHash));
+        assertThrows(TooManyRequestsException.class, () -> userService.verifyPasswordOtp(wrong, sessionHash));
 
         VerificationChallenge latest = challengeRepo
                 .findTopByUserAndPurposeOrderByCreatedAtDesc(googleUser, VerificationPurpose.SET_PASSWORD)
@@ -195,7 +199,7 @@ class PasswordManagementIntegrationTest {
 
     @Test
     void expiredOtpIsRejectedAndEmailDeliveryFailureInvalidatesChallenge() {
-        OtpSendResponse sent = userService.sendSetPasswordOtp(sessionHash);
+        OtpSendResponse sent = userService.sendPasswordOtp(sessionHash);
         String otp = captureSentOtp(googleUser.getEmail());
 
         VerificationChallenge latest = challengeRepo
@@ -207,7 +211,7 @@ class PasswordManagementIntegrationTest {
         OtpVerifyRequest verifyReq = new OtpVerifyRequest();
         verifyReq.setChallengeId(sent.getChallengeId());
         verifyReq.setOtp(otp);
-        assertThrows(BadRequestException.class, () -> userService.verifySetPasswordOtp(verifyReq, sessionHash));
+        assertThrows(BadRequestException.class, () -> userService.verifyPasswordOtp(verifyReq, sessionHash));
 
         // Simulate email delivery failure
         reset(emailService);
@@ -217,7 +221,7 @@ class PasswordManagementIntegrationTest {
         latest.setLastSentAt(LocalDateTime.now().minusSeconds(120));
         challengeRepo.saveAndFlush(latest);
 
-        assertThrows(EmailDeliveryException.class, () -> userService.sendSetPasswordOtp(sessionHash));
+        assertThrows(EmailDeliveryException.class, () -> userService.sendPasswordOtp(sessionHash));
         VerificationChallenge afterFail = challengeRepo
                 .findTopByUserAndPurposeOrderByCreatedAtDesc(googleUser, VerificationPurpose.SET_PASSWORD)
                 .orElseThrow();
@@ -225,37 +229,64 @@ class PasswordManagementIntegrationTest {
     }
 
     @Test
-    void changePasswordWorksWithoutOtpAndInvalidatesOldPasswordAndJwt() {
-        googleUser.setPassword(passwordEncoder.encode("initial-very-long-password!"));
+    void changePasswordRequiresOtpAndInvalidatesOldPasswordAndJwt() {
+        googleUser.setPassword(passwordEncoder.encode("old-pass1"));
         googleUser = userRepo.saveAndFlush(googleUser);
         authenticateAs(googleUser);
         String oldToken = jwtService.generateToken(googleUser);
 
-        ChangePasswordRequest wrong = new ChangePasswordRequest();
-        wrong.setCurrentPassword("wrong-current-password!");
-        wrong.setNewPassword("updated-very-long-password!");
-        wrong.setConfirmPassword("updated-very-long-password!");
+        // Cannot update password without verified OTP token
+        ChangePasswordRequest withoutToken = new ChangePasswordRequest();
+        withoutToken.setCurrentPassword("old-pass1");
+        withoutToken.setNewPassword("new-pass2");
+        withoutToken.setConfirmPassword("new-pass2");
+        withoutToken.setVerificationToken("forged-token");
         assertThrows(BadRequestException.class,
-                () -> userService.changePassword(wrong, new MockHttpServletResponse()));
+                () -> userService.changePassword(withoutToken, sessionHash, new MockHttpServletResponse()));
 
+        // Send & verify CHANGE_PASSWORD OTP
+        OtpSendResponse sent = userService.sendPasswordOtp(sessionHash);
+        String otp = captureSentOtp(googleUser.getEmail(), VerificationPurpose.CHANGE_PASSWORD);
+
+        OtpVerifyRequest verifyReq = new OtpVerifyRequest();
+        verifyReq.setChallengeId(sent.getChallengeId());
+        verifyReq.setOtp(otp);
+        OtpVerifyResponse verified = userService.verifyPasswordOtp(verifyReq, sessionHash);
+        assertTrue(verified.isVerified());
+
+        // Wrong current password returns 400 and does NOT consume the valid OTP token
+        ChangePasswordRequest wrong = new ChangePasswordRequest();
+        wrong.setCurrentPassword("wrong-pass!");
+        wrong.setNewPassword("new-pass2");
+        wrong.setConfirmPassword("new-pass2");
+        wrong.setVerificationToken(verified.getVerificationToken());
+        assertThrows(BadRequestException.class,
+                () -> userService.changePassword(wrong, sessionHash, new MockHttpServletResponse()));
+
+        // Valid 8+ char update succeeds with the still-valid verification token
         ChangePasswordRequest valid = new ChangePasswordRequest();
-        valid.setCurrentPassword("initial-very-long-password!");
-        valid.setNewPassword("updated-very-long-password!");
-        valid.setConfirmPassword("updated-very-long-password!");
-        userService.changePassword(valid, new MockHttpServletResponse());
+        valid.setCurrentPassword("old-pass1");
+        valid.setNewPassword("new-pass2");
+        valid.setConfirmPassword("new-pass2");
+        valid.setVerificationToken(verified.getVerificationToken());
+        userService.changePassword(valid, sessionHash, new MockHttpServletResponse());
+
+        // Token cannot be reused
+        assertThrows(BadRequestException.class,
+                () -> userService.changePassword(valid, sessionHash, new MockHttpServletResponse()));
 
         User reloaded = userRepo.findById(googleUser.getId()).orElseThrow();
         assertFalse(jwtService.validateToken(oldToken, reloaded));
 
         LoginRequest oldLogin = new LoginRequest();
         oldLogin.setEmail(googleUser.getEmail());
-        oldLogin.setPassword("initial-very-long-password!");
+        oldLogin.setPassword("old-pass1");
         assertThrows(AuthenticationFailedException.class,
                 () -> userService.verify(oldLogin, new MockHttpServletResponse()));
 
         LoginRequest newLogin = new LoginRequest();
         newLogin.setEmail(googleUser.getEmail());
-        newLogin.setPassword("updated-very-long-password!");
+        newLogin.setPassword("new-pass2");
         assertEquals(googleUser.getId(),
                 userService.verify(newLogin, new MockHttpServletResponse()).getUserId());
     }
@@ -263,13 +294,16 @@ class PasswordManagementIntegrationTest {
     @Test
     void passwordPolicyValidatesRules() {
         assertThrows(BadRequestException.class,
-                () -> PasswordPolicy.validateNewPassword("shortpass", "shortpass"));
+                () -> PasswordPolicy.validateNewPassword("short7!", "short7!"));
         assertThrows(BadRequestException.class,
-                () -> PasswordPolicy.validateNewPassword("password12345678", "password12345678"));
+                () -> PasswordPolicy.validateNewPassword("12345678", "12345678"));
+        assertThrows(BadRequestException.class,
+                () -> PasswordPolicy.validateNewPassword("password", "password"));
         assertThrows(BadRequestException.class,
                 () -> PasswordPolicy.validateNewPassword("a".repeat(73), "a".repeat(73)));
         assertThrows(BadRequestException.class,
-                () -> PasswordPolicy.validateNewPassword("valid long passphrase one", "different passphrase two"));
+                () -> PasswordPolicy.validateNewPassword("shop1234!", "different9"));
+        PasswordPolicy.validateNewPassword("shop1234", "shop1234");
         PasswordPolicy.validateNewPassword("correct horse battery staple!", "correct horse battery staple!");
     }
 }

@@ -67,7 +67,7 @@ public class SmtpEmailService implements EmailService {
             mailSender.send(mimeMessage);
             log.info("Verification email dispatched via SMTP for purpose={}", purpose);
         } catch (Exception ex) {
-            log.error("SMTP verification email delivery failed for purpose={}: {}", purpose, ex.getMessage());
+            log.error("SMTP verification email delivery failed for purpose={}", purpose, ex);
             throw new EmailDeliveryException("Unable to send verification email right now. Please try again later.", ex);
         }
     }

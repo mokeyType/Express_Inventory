@@ -147,20 +147,32 @@ public class UserService {
         );
     }
 
-    public OtpSendResponse sendSetPasswordOtp(String sessionHash) {
+    public OtpSendResponse sendPasswordOtp(String sessionHash) {
         User current = authUtil.getCurrentUser();
-        return verificationService.sendOtp(current.getId(), sessionHash, VerificationPurpose.SET_PASSWORD);
+        User fresh = userRepo.findById(current.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("User account no longer exists."));
+        VerificationPurpose purpose = resolvePasswordVerificationPurpose(fresh);
+        return verificationService.sendOtp(fresh.getId(), sessionHash, purpose);
     }
 
-    public OtpVerifyResponse verifySetPasswordOtp(OtpVerifyRequest request, String sessionHash) {
+    public OtpVerifyResponse verifyPasswordOtp(OtpVerifyRequest request, String sessionHash) {
         User current = authUtil.getCurrentUser();
+        User fresh = userRepo.findById(current.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("User account no longer exists."));
+        VerificationPurpose purpose = resolvePasswordVerificationPurpose(fresh);
         return verificationService.verifyOtp(
-                current.getId(),
+                fresh.getId(),
                 sessionHash,
-                VerificationPurpose.SET_PASSWORD,
+                purpose,
                 request.getChallengeId(),
                 request.getOtp()
         );
+    }
+
+    private VerificationPurpose resolvePasswordVerificationPurpose(User user) {
+        return user.hasPasswordConfigured()
+                ? VerificationPurpose.CHANGE_PASSWORD
+                : VerificationPurpose.SET_PASSWORD;
     }
 
     @Transactional(timeout = 15)
@@ -205,6 +217,7 @@ public class UserService {
     @Transactional(timeout = 15)
     public SecurityStatusResponse changePassword(
             ChangePasswordRequest request,
+            String sessionHash,
             HttpServletResponse response
     ) {
         User current = authUtil.getCurrentUser();
@@ -227,12 +240,22 @@ public class UserService {
             throw new BadRequestException("New password must be different from your current password.");
         }
 
+        // Consume single-use verification token only after all validations pass
+        // so typos in current/new password don't burn the user's verified OTP token.
+        verificationService.consumeVerificationToken(
+                user,
+                sessionHash,
+                VerificationPurpose.CHANGE_PASSWORD,
+                request.getVerificationToken()
+        );
+
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         user.setTokenVersion(user.getTokenVersion() + 1);
         User saved = userRepo.saveAndFlush(user);
 
         jwtCookieService.addJwtCookie(response, jwtService.generateToken(saved));
-        log.info("Password updated for user {} (tokenVersion={})", saved.getId(), saved.getTokenVersion());
+        log.info("Password updated via Email OTP for user {} (tokenVersion={})",
+                saved.getId(), saved.getTokenVersion());
 
         return new SecurityStatusResponse(true, saved.hasGoogleLinked());
     }

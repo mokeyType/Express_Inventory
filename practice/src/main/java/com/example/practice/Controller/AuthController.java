@@ -66,11 +66,11 @@ public class AuthController {
         return ResponseEntity.ok(service.getSecurityStatus());
     }
 
-    @Operation(summary = "Send a 6-digit email OTP to verify first-time password creation")
+    @Operation(summary = "Send a 6-digit email OTP to verify password creation or update")
     @PostMapping("/password/otp/send")
     public ResponseEntity<OtpSendResponse> sendPasswordOtp(HttpServletRequest request) {
         String sessionHash = SessionTokenUtil.extractSessionHash(request);
-        return ResponseEntity.ok(service.sendSetPasswordOtp(sessionHash));
+        return ResponseEntity.ok(service.sendPasswordOtp(sessionHash));
     }
 
     @Operation(summary = "Verify the 6-digit email OTP and receive a single-use verification token")
@@ -79,7 +79,7 @@ public class AuthController {
             @Valid @RequestBody OtpVerifyRequest request,
             HttpServletRequest httpRequest) {
         String sessionHash = SessionTokenUtil.extractSessionHash(httpRequest);
-        return ResponseEntity.ok(service.verifySetPasswordOtp(request, sessionHash));
+        return ResponseEntity.ok(service.verifyPasswordOtp(request, sessionHash));
     }
 
     @Operation(summary = "Create a password using a verified single-use email OTP token")
@@ -92,12 +92,14 @@ public class AuthController {
         return ResponseEntity.ok(service.setPassword(request, sessionHash, response));
     }
 
-    @Operation(summary = "Update password for an authenticated account with an existing password")
+    @Operation(summary = "Update password using a verified single-use email OTP token")
     @PutMapping("/change-password")
     public ResponseEntity<SecurityStatusResponse> changePassword(
             @Valid @RequestBody ChangePasswordRequest request,
+            HttpServletRequest httpRequest,
             HttpServletResponse response) {
-        return ResponseEntity.ok(service.changePassword(request, response));
+        String sessionHash = SessionTokenUtil.extractSessionHash(httpRequest);
+        return ResponseEntity.ok(service.changePassword(request, sessionHash, response));
     }
 
     @Operation(summary = "Logout")
