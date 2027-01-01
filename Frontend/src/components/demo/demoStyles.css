@@ -144,6 +144,18 @@
   border-bottom-color: var(--color-surface);
 }
 
+/* Always keep demo exit pill & sample preview cards above Driver.js overlay and clickable */
+.ei-demo-badge,
+.ei-demo-preview {
+  z-index: 1000000001;
+  pointer-events: auto !important;
+}
+
+.ei-demo-badge *,
+.ei-demo-preview * {
+  pointer-events: auto !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .driver-active-element,
   .driver-overlay,

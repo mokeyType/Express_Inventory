@@ -9,7 +9,7 @@ export function DemoPreviewCard({ mode }) {
   return (
     <aside
       aria-label="Demo Preview — Sample Data"
-      className="fixed bottom-16 right-4 z-[100000] hidden w-[290px] flex-col gap-3 rounded-md border border-border bg-surface p-3.5 text-foreground shadow-dialog xl:flex"
+      className="driver-allowed-element ei-demo-preview fixed bottom-16 right-4 hidden w-[290px] flex-col gap-3 rounded-md border border-border bg-surface p-3.5 text-foreground shadow-dialog xl:flex"
     >
       <div className="flex items-center justify-between gap-2 border-b border-border pb-2">
         <span className="text-[12px] font-semibold text-foreground">

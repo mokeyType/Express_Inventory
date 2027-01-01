@@ -214,10 +214,12 @@ export function DemoProvider({ children }) {
         progressText: `Step ${index + 1} of ${TOUR_STEPS.length}`,
         showButtons: isFirst ? ['next', 'close'] : ['previous', 'next', 'close'],
         nextBtnText: isLast ? 'Finish Demo' : 'Next',
+        doneBtnText: isLast ? 'Finish Demo' : 'Next',
         prevBtnText: 'Previous',
         allowClose: true,
         overlayClickBehavior: () => {},
         disableActiveInteraction: true,
+        allowedElements: ['.driver-allowed-element'],
         popoverClass: 'ei-driver-popover',
         stagePadding: 8,
         stageRadius: 8,
@@ -252,6 +254,27 @@ export function DemoProvider({ children }) {
           description: step.description,
           side: step.side || 'bottom',
           align: step.align || 'center',
+          showProgress: true,
+          progressText: `Step ${index + 1} of ${TOUR_STEPS.length}`,
+          showButtons: isFirst ? ['next', 'close'] : ['previous', 'next', 'close'],
+          nextBtnText: isLast ? 'Finish Demo' : 'Next',
+          doneBtnText: isLast ? 'Finish Demo' : 'Next',
+          prevBtnText: 'Previous',
+          onNextClick: () => {
+            if (isLast) {
+              cleanupTour()
+            } else {
+              goToStepRef.current?.(index + 1)
+            }
+          },
+          onPrevClick: () => {
+            if (!isFirst) {
+              goToStepRef.current?.(index - 1)
+            }
+          },
+          onCloseClick: () => {
+            cleanupTour()
+          },
         },
       }
       if (targetEl) {
@@ -307,12 +330,12 @@ export function DemoProvider({ children }) {
         onStartDemo={startTour}
       />
 
-      {/* Compact read-only indicator while tour is active */}
+      {/* Compact read-only indicator while tour is active (always clickable above Driver.js overlay) */}
       {isTourActive && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-4 left-4 z-[100001] flex items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 text-[12px] font-medium text-foreground shadow-dialog"
+          className="driver-allowed-element ei-demo-badge fixed bottom-4 left-4 flex items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 text-[12px] font-medium text-foreground shadow-dialog"
         >
           <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary-subtle text-primary">
             <Eye className="h-3 w-3" aria-hidden="true" />
