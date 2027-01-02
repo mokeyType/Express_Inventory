@@ -41,11 +41,6 @@ function PublicFooter() {
                   </a>
                 </li>
                 <li>
-                  <a href="#workflow" className="rounded-sm text-muted-foreground ei-transition hover:text-foreground ei-focus-ring">
-                    How it works
-                  </a>
-                </li>
-                <li>
                   <a href="#about" className="rounded-sm text-muted-foreground ei-transition hover:text-foreground ei-focus-ring">
                     About
                   </a>

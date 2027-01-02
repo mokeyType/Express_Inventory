@@ -1,37 +1,7 @@
 import { Link } from 'react-router-dom'
-import { AlertTriangle, ArrowRight, CheckCircle2, Receipt } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui'
 import { BlurText, HERO_DELAYS, InteractiveProductPreview, MotionBackground } from './motion'
-
-const HERO_FLOATING_CARDS = [
-  {
-    id: 'payment',
-    icon: CheckCircle2,
-    iconClass: 'bg-success-subtle text-success',
-    title: 'Payment completed',
-    subtitle: '₹480 · UPI (sample)',
-    position: '-left-4 top-10 xl:-left-10 xl:top-14',
-    delay: 280,
-  },
-  {
-    id: 'low-stock',
-    icon: AlertTriangle,
-    iconClass: 'bg-warning-subtle text-warning',
-    title: 'Low stock alert',
-    subtitle: 'Wheat Flour · 4 remaining',
-    position: '-right-4 top-1/3 xl:-right-10',
-    delay: 350,
-  },
-  {
-    id: 'sale',
-    icon: Receipt,
-    iconClass: 'bg-primary-subtle text-primary',
-    title: 'Sale recorded',
-    subtitle: 'Inventory updated',
-    position: 'bottom-8 -left-4 xl:-left-8',
-    delay: 420,
-  },
-]
 
 /**
  * Hero section with Plus Jakarta Sans display heading, two-tone emerald emphasis,
@@ -103,9 +73,9 @@ function HeroSection() {
           </Button>
         </div>
 
-        {/* Dashboard preview with illustrative floating status cards */}
+        {/* Dashboard preview */}
         <div
-          className="ei-hero-enter relative mt-12 w-full max-w-5xl text-left lg:mt-14"
+          className="ei-hero-enter mt-12 w-full max-w-5xl text-left lg:mt-14"
           style={{
             '--hero-delay': `${HERO_DELAYS.preview}ms`,
             '--hero-offset': '16px',
@@ -120,67 +90,6 @@ function HeroSection() {
             featureLabel="Overview dashboard preview"
             eager
           />
-
-          {/* Desktop floating cards (staggered entrance only, no continuous bouncing) */}
-          {HERO_FLOATING_CARDS.map((card) => {
-            const Icon = card.icon
-            return (
-              <div
-                key={card.id}
-                aria-hidden="true"
-                style={{
-                  '--hero-delay': `${card.delay}ms`,
-                  '--hero-offset': '12px',
-                  '--hero-duration': '360ms',
-                }}
-                className={`ei-hero-enter pointer-events-none absolute z-20 hidden w-[210px] items-center gap-2.5 rounded-md border border-border bg-surface/95 px-3 py-2.5 shadow-dialog backdrop-blur-sm lg:flex ${card.position}`}
-              >
-                <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-sm ${card.iconClass}`}
-                >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-[12px] font-semibold text-foreground">
-                    {card.title}
-                  </p>
-                  <p className="truncate text-[11px] text-muted-foreground tabular-nums">
-                    {card.subtitle}
-                  </p>
-                </div>
-              </div>
-            )
-          })}
-
-          {/* Mobile / tablet compact sample highlights row (prevents overlap/overflow) */}
-          <div
-            aria-label="Illustrative dashboard highlights"
-            className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3 lg:hidden"
-          >
-            {HERO_FLOATING_CARDS.map((card) => {
-              const Icon = card.icon
-              return (
-                <div
-                  key={card.id}
-                  className="flex items-center gap-2.5 rounded-md border border-border bg-surface px-3 py-2"
-                >
-                  <span
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-sm ${card.iconClass}`}
-                  >
-                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-[12px] font-semibold text-foreground">
-                      {card.title}
-                    </p>
-                    <p className="truncate text-[11px] text-muted-foreground tabular-nums">
-                      {card.subtitle}
-                    </p>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
         </div>
       </div>
     </section>
