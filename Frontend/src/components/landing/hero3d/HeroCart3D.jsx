@@ -60,42 +60,22 @@ function supportsInteractive3D() {
 
 /**
  * ExpressInventory hero 3D shopping cart showcase.
- * - Immediately paints the optimized Blender-style WebP fallback (zero layout shift / instant LCP).
- * - Lazy-loads the Three.js / React Three Fiber interactive scene only on capable desktop devices.
+ * - On capable desktop/tablet devices: loads the lazy Three.js / R3F interactive scene immediately
+ *   and fades it straight in over the soft mint halo — NO mismatched static image flash.
+ * - On mobile, low-spec devices, reduced-motion, or WebGL errors: never downloads the 3D chunk
+ *   and renders the optimized Blender-style WebP fallback with feathered edges.
  * - Completely pauses WebGL rendering when scrolled outside the viewport or tab is hidden.
- * - Respects prefers-reduced-motion.
  */
 function HeroCart3D({ className = '' }) {
   const containerRef = useRef(null)
   const pointerRef = useRef({ x: 0, y: 0 })
   const prefersReducedMotion = usePrefersReducedMotion()
 
-  const [canMount3D, setCanMount3D] = useState(false)
+  const [canUseWebGL] = useState(() => supportsInteractive3D())
   const [canvasReady, setCanvasReady] = useState(false)
   const [failed, setFailed] = useState(false)
   const [inView, setInView] = useState(true)
   const [pageVisible, setPageVisible] = useState(true)
-
-  // Decide after hydration/idle whether to download the lazy 3D chunk
-  useEffect(() => {
-    if (prefersReducedMotion || failed || !supportsInteractive3D()) {
-      return undefined
-    }
-
-    // Defer chunk loading slightly so hero text & dashboard preview paint first
-    const schedule =
-      typeof window.requestIdleCallback === 'function'
-        ? (cb) => window.requestIdleCallback(cb, { timeout: 1200 })
-        : (cb) => window.setTimeout(cb, 220)
-
-    const cancel =
-      typeof window.cancelIdleCallback === 'function'
-        ? (id) => window.cancelIdleCallback(id)
-        : (id) => window.clearTimeout(id)
-
-    const id = schedule(() => setCanMount3D(true))
-    return () => cancel(id)
-  }, [prefersReducedMotion, failed])
 
   // Pause rendering outside viewport
   useEffect(() => {
@@ -127,9 +107,13 @@ function HeroCart3D({ className = '' }) {
     return () => document.removeEventListener('visibilitychange', handleVisibility)
   }, [])
 
+  const showInteractive = canUseWebGL && !prefersReducedMotion && !failed
+  const showStaticFallback = !showInteractive
+  const isActive = inView && pageVisible && showInteractive
+
   // Subtle mouse-responsive rotation tracked in a ref (zero React re-renders per mouse move)
   useEffect(() => {
-    if (!canMount3D || prefersReducedMotion) return undefined
+    if (!showInteractive) return undefined
 
     const handlePointerMove = (event) => {
       if (event.pointerType !== 'mouse') return
@@ -152,16 +136,13 @@ function HeroCart3D({ className = '' }) {
       window.removeEventListener('pointermove', handlePointerMove)
       document.removeEventListener('mouseleave', handlePointerLeave)
     }
-  }, [canMount3D, prefersReducedMotion])
+  }, [showInteractive])
 
   const handleReady = useCallback(() => setCanvasReady(true), [])
   const handleFailure = useCallback(() => {
     setFailed(true)
     setCanvasReady(false)
   }, [])
-
-  const isActive = inView && pageVisible && !prefersReducedMotion
-  const showInteractive = canMount3D && !prefersReducedMotion && !failed
 
   return (
     <div
@@ -171,26 +152,26 @@ function HeroCart3D({ className = '' }) {
       {/* Subtle mint radial halo anchoring the floating cart on the #106EBE hero surface */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-[10%] rounded-full bg-[radial-gradient(circle,rgba(15,252,190,0.22)_0%,rgba(255,255,255,0.08)_42%,transparent_72%)]"
+        className="pointer-events-none absolute inset-[8%] rounded-full bg-[radial-gradient(circle,rgba(15,252,190,0.22)_0%,rgba(255,255,255,0.08)_42%,transparent_72%)]"
       />
 
-      {/* Optimized static WebP fallback (instant paint, mobile/reduced-motion/error fallback) */}
-      <img
-        src="/assets/hero-cart-3d.webp"
-        alt="3D shopping cart filled with white, blue, and mint product boxes"
-        width="768"
-        height="768"
-        loading="eager"
-        decoding="async"
-        className={`pointer-events-none absolute inset-0 h-full w-full object-contain transition-opacity duration-500 ease-out [mask-image:radial-gradient(ellipse_74%_74%_at_50%_50%,#000_56%,transparent_98%)] ${
-          canvasReady && showInteractive ? 'opacity-0' : 'opacity-100'
-        }`}
-      />
+      {/* Optimized static WebP fallback ONLY for mobile, low-spec, reduced-motion, or WebGL errors */}
+      {showStaticFallback && (
+        <img
+          src="/assets/hero-cart-3d.webp"
+          alt="3D shopping cart filled with white, blue, and mint product boxes"
+          width="768"
+          height="768"
+          loading="eager"
+          decoding="async"
+          className="pointer-events-none absolute inset-0 h-full w-full object-contain [mask-image:radial-gradient(closest-side,#000_52%,transparent_94%)]"
+        />
+      )}
 
-      {/* Lazy-loaded interactive Three.js / React Three Fiber canvas */}
+      {/* Lazy-loaded interactive Three.js / React Three Fiber canvas (no mismatched image flash) */}
       {showInteractive && (
         <div
-          className={`absolute inset-0 transition-opacity duration-500 ease-out ${
+          className={`absolute inset-0 transition-opacity duration-300 ease-out ${
             canvasReady ? 'opacity-100' : 'opacity-0'
           }`}
         >
