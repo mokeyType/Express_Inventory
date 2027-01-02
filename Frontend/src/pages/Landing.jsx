@@ -9,6 +9,7 @@ import {
   HeroSection,
   PublicFooter,
   PublicNavbar,
+  ToolkitShowcase,
 } from '@/components/landing'
 import { MotionBackground } from '@/components/landing/motion'
 import '@/components/landing/motion/landing-motion.css'
@@ -45,6 +46,7 @@ function Landing() {
         <main id="landing-main" className="relative z-10">
           <HeroSection />
           <FeaturesSection />
+          <ToolkitShowcase />
           <BusinessSection />
           <FaqSection />
           <CallToAction />
