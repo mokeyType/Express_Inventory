@@ -39,6 +39,7 @@ public class RateLimitProperties {
     @Valid private PolicySpec ipOtpVerify = new PolicySpec(10, 15, 60);
     @Valid private PolicySpec ipSetPassword = new PolicySpec(5, 10, 60);
     @Valid private PolicySpec ipChangePassword = new PolicySpec(5, 10, 60);
+    @Valid private PolicySpec emailRegisterOtpSend = new PolicySpec(2, 5, 3600);
 
     // Authenticated user policies
     @Valid private PolicySpec userGeneral = new PolicySpec(100, 300, 60);
@@ -71,6 +72,7 @@ public class RateLimitProperties {
             case USER_PASSWORD -> userPassword;
             case USER_PAYMENT_SETTINGS -> userPaymentSettings;
             case USER_DEMO_PREFERENCE -> userDemoPreference;
+            case EMAIL_REGISTER_OTP_SEND -> emailRegisterOtpSend;
             case GLOBAL_EMAIL_SEND -> new PolicySpec(
                     email.getGlobalCapacity(),
                     email.getGlobalRefillTokens(),
@@ -108,6 +110,8 @@ public class RateLimitProperties {
     public void setIpSetPassword(PolicySpec ipSetPassword) { this.ipSetPassword = ipSetPassword; }
     public PolicySpec getIpChangePassword() { return ipChangePassword; }
     public void setIpChangePassword(PolicySpec ipChangePassword) { this.ipChangePassword = ipChangePassword; }
+    public PolicySpec getEmailRegisterOtpSend() { return emailRegisterOtpSend; }
+    public void setEmailRegisterOtpSend(PolicySpec emailRegisterOtpSend) { this.emailRegisterOtpSend = emailRegisterOtpSend; }
 
     public PolicySpec getUserGeneral() { return userGeneral; }
     public void setUserGeneral(PolicySpec userGeneral) { this.userGeneral = userGeneral; }

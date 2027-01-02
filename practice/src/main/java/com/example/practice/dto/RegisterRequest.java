@@ -18,6 +18,9 @@ public class RegisterRequest {
     @Size(min = 8, max = 72, message = "Password must be between 8 and 72 characters")
     private String password;
 
+    @NotBlank(message = "Email verification token is required")
+    private String verificationToken;
+
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
 
@@ -26,4 +29,7 @@ public class RegisterRequest {
 
     public String getPassword() { return password; }
     public void setPassword(String password) { this.password = password; }
+
+    public String getVerificationToken() { return verificationToken; }
+    public void setVerificationToken(String verificationToken) { this.verificationToken = verificationToken; }
 }

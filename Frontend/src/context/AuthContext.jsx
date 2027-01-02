@@ -65,6 +65,7 @@ export function AuthProvider({ children }) {
       name: accountData.name,
       email: accountData.email,
       password: accountData.password,
+      verificationToken: accountData.verificationToken,
     })
 
     handlingExpiryRef.current = false

@@ -59,6 +59,7 @@ class UserServiceTest {
         request.setName("Anuj");
         request.setEmail("Anuj@Example.com");
         request.setPassword("password123");
+        request.setVerificationToken("tok");
 
         when(userRepo.findByEmail("anuj@example.com")).thenReturn(Optional.empty());
         when(passwordEncoder.encode("password123")).thenReturn("hashed");
@@ -69,7 +70,7 @@ class UserServiceTest {
         });
         when(jwtService.generateToken(any(User.class))).thenReturn("jwt-token");
 
-        userService.register(request, response);
+        userService.register(request, "session-hash", response);
 
         ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
         verify(userRepo).saveAndFlush(userCaptor.capture());
@@ -93,7 +94,7 @@ class UserServiceTest {
 
         when(userRepo.findByEmail("anuj@example.com")).thenReturn(Optional.of(existing));
 
-        assertThatThrownBy(() -> userService.register(request, response))
+        assertThatThrownBy(() -> userService.register(request, "session-hash", response))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("Email already registered");
     }

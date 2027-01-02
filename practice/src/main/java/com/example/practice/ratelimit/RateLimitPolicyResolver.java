@@ -42,10 +42,10 @@ public class RateLimitPolicyResolver {
         if ("POST".equals(method) && path.equals("/auth/register")) {
             return RateLimitPolicy.IP_REGISTER;
         }
-        if ("POST".equals(method) && path.equals("/auth/password/otp/send")) {
+        if ("POST".equals(method) && (path.equals("/auth/password/otp/send") || path.equals("/auth/register/otp/send"))) {
             return RateLimitPolicy.IP_OTP_SEND;
         }
-        if ("POST".equals(method) && path.equals("/auth/password/otp/verify")) {
+        if ("POST".equals(method) && (path.equals("/auth/password/otp/verify") || path.equals("/auth/register/otp/verify"))) {
             return RateLimitPolicy.IP_OTP_VERIFY;
         }
         if ("POST".equals(method) && path.equals("/auth/set-password")) {

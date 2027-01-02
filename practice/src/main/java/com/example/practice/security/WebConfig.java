@@ -88,6 +88,8 @@ public class WebConfig {
                         .requestMatchers(
                                 "/auth/login",
                                 "/auth/register",
+                                "/auth/register/otp/send",
+                                "/auth/register/otp/verify",
                                 "/auth/logout",
                                 "/auth/google",
                                 "/auth/me",

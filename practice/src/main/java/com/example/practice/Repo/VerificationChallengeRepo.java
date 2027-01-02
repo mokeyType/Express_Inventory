@@ -49,6 +49,38 @@ public interface VerificationChallengeRepo extends JpaRepository<VerificationCha
     List<VerificationChallenge> findByUserAndPurposeAndStatusIn(
             User user, VerificationPurpose purpose, Collection<VerificationStatus> statuses);
 
+    // --- Email-bound queries for pre-account flows (e.g. REGISTER_EMAIL) ---
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<VerificationChallenge> findWithLockByChallengeIdAndTargetEmailAndPurpose(
+            String challengeId, String targetEmail, VerificationPurpose purpose);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<VerificationChallenge> findWithLockByVerificationTokenHashAndTargetEmailAndPurpose(
+            String verificationTokenHash, String targetEmail, VerificationPurpose purpose);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<VerificationChallenge> findWithLockByTargetEmailAndPurposeAndStatusIn(
+            String targetEmail, VerificationPurpose purpose, Collection<VerificationStatus> statuses);
+
+    Optional<VerificationChallenge> findTopByTargetEmailAndPurposeOrderByCreatedAtDesc(
+            String targetEmail, VerificationPurpose purpose);
+
+    long countByTargetEmailAndPurposeAndCreatedAtAfter(
+            String targetEmail, VerificationPurpose purpose, LocalDateTime after);
+
+    @Query("""
+            SELECT COALESCE(SUM(c.attempts), 0)
+            FROM VerificationChallenge c
+            WHERE c.targetEmail = :targetEmail
+              AND c.purpose = :purpose
+              AND c.createdAt > :after
+            """)
+    long sumAttemptsByEmailSince(
+            @Param("targetEmail") String targetEmail,
+            @Param("purpose") VerificationPurpose purpose,
+            @Param("after") LocalDateTime after);
+
     @Modifying
     @Query("""
             DELETE FROM VerificationChallenge c

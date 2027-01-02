@@ -58,6 +58,16 @@ public class RateLimitService {
         return consume(key, policy);
     }
 
+    public RateLimitDecision tryConsumeEmail(String normalizedEmail, RateLimitPolicy policy) {
+        if (!properties.isEnabled()) {
+            return RateLimitDecision.permit(policy, Long.MAX_VALUE);
+        }
+        String emailHash = com.example.practice.util.OtpCryptoUtil.sha256Hex(
+                normalizedEmail == null ? "" : normalizedEmail.trim().toLowerCase()
+        );
+        return consume("email:" + emailHash + ":" + policy.name(), policy);
+    }
+
     public RateLimitDecision tryConsumeGlobalEmail() {
         if (!properties.getEmail().isEnabled()) {
             return RateLimitDecision.permit(RateLimitPolicy.GLOBAL_EMAIL_SEND, Long.MAX_VALUE);

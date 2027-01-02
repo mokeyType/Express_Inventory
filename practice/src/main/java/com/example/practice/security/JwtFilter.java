@@ -107,6 +107,8 @@ public class JwtFilter extends OncePerRequestFilter {
                 // check if login person is trying to login and register again
                 if (request.getRequestURI().equals("/auth/login")
                         || request.getRequestURI().equals("/auth/register")
+                        || request.getRequestURI().equals("/auth/register/otp/send")
+                        || request.getRequestURI().equals("/auth/register/otp/verify")
                         || request.getRequestURI().equals("/auth/google")) {
                     response.setStatus(HttpServletResponse.SC_CONFLICT);
                     response.setContentType("application/json");

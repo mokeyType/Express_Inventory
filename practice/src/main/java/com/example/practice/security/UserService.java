@@ -12,6 +12,8 @@ import com.example.practice.dto.LoginResponse;
 import com.example.practice.dto.OtpSendResponse;
 import com.example.practice.dto.OtpVerifyRequest;
 import com.example.practice.dto.OtpVerifyResponse;
+import com.example.practice.dto.RegisterOtpSendRequest;
+import com.example.practice.dto.RegisterOtpVerifyRequest;
 import com.example.practice.dto.RegisterRequest;
 import com.example.practice.dto.SecurityStatusResponse;
 import com.example.practice.dto.SetPasswordRequest;
@@ -70,12 +72,70 @@ public class UserService {
     @Autowired(required = false)
     private RateLimitService rateLimitService;
 
+    @Autowired(required = false)
+    private RegistrationSessionCookieService registrationSessionCookieService;
+
     @Autowired
     private AuthUtil authUtil;
 
-    public LoginResponse register(RegisterRequest request, HttpServletResponse response) {
+    public OtpSendResponse sendRegistrationOtp(
+            RegisterOtpSendRequest request,
+            String sessionHash
+    ) {
         String normalizedEmail = request.getEmail().trim().toLowerCase();
-        log.info("Register attempt: {}", normalizedEmail);
+
+        // Anti-enumeration: if the email is already registered, return the exact same
+        // generic 200 OK response WITHOUT sending an email or revealing account existence.
+        if (userRepo.findByEmail(normalizedEmail).isPresent()) {
+            if (rateLimitService != null) {
+                rateLimitService.tryConsumeEmail(
+                        normalizedEmail,
+                        com.example.practice.ratelimit.RateLimitPolicy.EMAIL_REGISTER_OTP_SEND
+                );
+            }
+            log.info("Suppressed registration OTP for already-registered email (anti-enumeration)");
+            return new OtpSendResponse(
+                    "If this email is eligible for registration, a verification code has been sent.",
+                    java.util.UUID.randomUUID().toString(),
+                    com.example.practice.util.OtpCryptoUtil.maskEmail(normalizedEmail),
+                    VerificationService.OTP_EXPIRY_SECONDS,
+                    VerificationService.RESEND_COOLDOWN_SECONDS
+            );
+        }
+
+        return verificationService.sendRegistrationOtp(normalizedEmail, sessionHash);
+    }
+
+    public OtpVerifyResponse verifyRegistrationOtp(
+            RegisterOtpVerifyRequest request,
+            String sessionHash
+    ) {
+        String normalizedEmail = request.getEmail().trim().toLowerCase();
+        return verificationService.verifyRegistrationOtp(
+                normalizedEmail,
+                sessionHash,
+                request.getChallengeId(),
+                request.getOtp()
+        );
+    }
+
+    @Transactional(timeout = 15)
+    public LoginResponse register(
+            RegisterRequest request,
+            String registrationSessionHash,
+            HttpServletResponse response
+    ) {
+        String normalizedEmail = request.getEmail().trim().toLowerCase();
+        log.info("Register attempt received");
+
+        // Validate & atomically consume the single-use, session-bound, email-bound verification token
+        if (verificationService != null) {
+            verificationService.consumeRegistrationToken(
+                    normalizedEmail,
+                    registrationSessionHash,
+                    request.getVerificationToken()
+            );
+        }
 
         userRepo.findByEmail(normalizedEmail).ifPresent(this::throwExistingEmailException);
 
@@ -99,6 +159,9 @@ public class UserService {
 
         String token = jwtService.generateToken(saved);
         jwtCookieService.addJwtCookie(response, token);
+        if (registrationSessionCookieService != null) {
+            registrationSessionCookieService.clearCookie(response);
+        }
         try {
             if (rateLimitService == null || rateLimitService.tryConsumeGlobalEmail().allowed()) {
                 emailService.sendWelcomeEmail(saved.getEmail(), saved.getName());

@@ -14,7 +14,9 @@ import java.time.LocalDateTime;
         indexes = {
                 @Index(name = "idx_vc_user_purpose_status", columnList = "user_id, purpose, status"),
                 @Index(name = "idx_vc_expires_at", columnList = "expires_at"),
-                @Index(name = "idx_vc_user_purpose_created", columnList = "user_id, purpose, created_at")
+                @Index(name = "idx_vc_user_purpose_created", columnList = "user_id, purpose, created_at"),
+                @Index(name = "idx_vc_email_purpose_status", columnList = "target_email, purpose, status"),
+                @Index(name = "idx_vc_email_purpose_created", columnList = "target_email, purpose, created_at")
         }
 )
 public class VerificationChallenge {
@@ -28,8 +30,11 @@ public class VerificationChallenge {
 
     @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id", nullable = false)
+    @JoinColumn(name = "user_id", nullable = true)
     private User user;
+
+    @Column(name = "target_email", length = 255)
+    private String targetEmail;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "purpose", length = 50, nullable = false)
@@ -78,6 +83,9 @@ public class VerificationChallenge {
 
     public User getUser() { return user; }
     public void setUser(User user) { this.user = user; }
+
+    public String getTargetEmail() { return targetEmail; }
+    public void setTargetEmail(String targetEmail) { this.targetEmail = targetEmail; }
 
     public VerificationPurpose getPurpose() { return purpose; }
     public void setPurpose(VerificationPurpose purpose) { this.purpose = purpose; }

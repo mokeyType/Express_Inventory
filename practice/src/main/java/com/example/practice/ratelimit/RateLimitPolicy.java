@@ -25,6 +25,9 @@ public enum RateLimitPolicy {
     USER_PAYMENT_SETTINGS("user:payment-settings", true),
     USER_DEMO_PREFERENCE("user:demo-preference", false),
 
+    // Email-bound pre-account OTP safety cap
+    EMAIL_REGISTER_OTP_SEND("email:register-otp-send", true),
+
     // Shared SMTP safety cap across all users
     GLOBAL_EMAIL_SEND("global:email-send", true);
 

@@ -8,9 +8,12 @@ import com.example.practice.dto.LoginResponse;
 import com.example.practice.dto.OtpSendResponse;
 import com.example.practice.dto.OtpVerifyRequest;
 import com.example.practice.dto.OtpVerifyResponse;
+import com.example.practice.dto.RegisterOtpSendRequest;
+import com.example.practice.dto.RegisterOtpVerifyRequest;
 import com.example.practice.dto.RegisterRequest;
 import com.example.practice.dto.SecurityStatusResponse;
 import com.example.practice.dto.SetPasswordRequest;
+import com.example.practice.security.RegistrationSessionCookieService;
 import com.example.practice.security.SessionTokenUtil;
 import com.example.practice.security.UserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -38,18 +41,45 @@ public class AuthController {
 
     private final UserService service;
     private final UserRepo userRepo;
+    private final RegistrationSessionCookieService registrationSessionCookieService;
 
-    public AuthController(UserService service, UserRepo userRepo) {
+    public AuthController(
+            UserService service,
+            UserRepo userRepo,
+            RegistrationSessionCookieService registrationSessionCookieService
+    ) {
         this.service = service;
         this.userRepo = userRepo;
+        this.registrationSessionCookieService = registrationSessionCookieService;
     }
 
-    @Operation(summary = "Register new user with email and password")
+    @Operation(summary = "Send a 6-digit email OTP to verify email ownership before registration")
+    @PostMapping("/register/otp/send")
+    public ResponseEntity<OtpSendResponse> sendRegistrationOtp(
+            @Valid @RequestBody RegisterOtpSendRequest request,
+            HttpServletRequest httpRequest,
+            HttpServletResponse response) {
+        String sessionHash = registrationSessionCookieService.getOrCreateSessionHash(httpRequest, response);
+        return ResponseEntity.ok(service.sendRegistrationOtp(request, sessionHash));
+    }
+
+    @Operation(summary = "Verify registration OTP and receive a single-use verification token")
+    @PostMapping("/register/otp/verify")
+    public ResponseEntity<OtpVerifyResponse> verifyRegistrationOtp(
+            @Valid @RequestBody RegisterOtpVerifyRequest request,
+            HttpServletRequest httpRequest) {
+        String sessionHash = registrationSessionCookieService.extractSessionHash(httpRequest);
+        return ResponseEntity.ok(service.verifyRegistrationOtp(request, sessionHash));
+    }
+
+    @Operation(summary = "Register new user with verified email OTP token and password")
     @PostMapping("/register")
     public ResponseEntity<LoginResponse> register(
             @Valid @RequestBody RegisterRequest request,
+            HttpServletRequest httpRequest,
             HttpServletResponse response) {
-        return ResponseEntity.status(201).body(service.register(request, response));
+        String sessionHash = registrationSessionCookieService.extractSessionHash(httpRequest);
+        return ResponseEntity.status(201).body(service.register(request, sessionHash, response));
     }
 
     @Operation(summary = "Login with email and password")

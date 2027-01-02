@@ -371,6 +371,310 @@ public class VerificationService {
         );
     }
 
+    // --- Pre-account email OTP verification (REGISTER_EMAIL) ---
+
+    private static final int EMAIL_LOCK_STRIPES = 64;
+    private final Object[] emailLocks = initStripedLocks();
+
+    private static Object[] initStripedLocks() {
+        Object[] locks = new Object[EMAIL_LOCK_STRIPES];
+        for (int i = 0; i < locks.length; i++) {
+            locks[i] = new Object();
+        }
+        return locks;
+    }
+
+    private Object lockForEmail(String normalizedEmail) {
+        int idx = Math.floorMod(normalizedEmail.hashCode(), EMAIL_LOCK_STRIPES);
+        return emailLocks[idx];
+    }
+
+    public OtpSendResponse sendRegistrationOtp(String rawEmail, String sessionHash) {
+        if (sessionHash == null || sessionHash.isBlank()) {
+            throw new BadRequestException("Registration session is required.");
+        }
+        String normalizedEmail = normalizeEmail(rawEmail);
+
+        if (rateLimitService != null) {
+            RateLimitDecision emailDecision = rateLimitService.tryConsumeEmail(
+                    normalizedEmail, com.example.practice.ratelimit.RateLimitPolicy.EMAIL_REGISTER_OTP_SEND);
+            if (!emailDecision.allowed()) {
+                throw new TooManyRequestsException(
+                        "Too many verification codes requested for this email. Please try again later.",
+                        emailDecision.retryAfterSeconds()
+                );
+            }
+            RateLimitDecision globalDecision = rateLimitService.tryConsumeGlobalEmail();
+            if (!globalDecision.allowed()) {
+                throw new TooManyRequestsException(
+                        "Email verification is temporarily busy. Please try again shortly.",
+                        globalDecision.retryAfterSeconds()
+                );
+            }
+        }
+
+        String otp = OtpCryptoUtil.generateSixDigitOtp();
+        PreparedChallenge prepared;
+        synchronized (lockForEmail(normalizedEmail)) {
+            prepared = runInNewWriteTx(() ->
+                    prepareNewRegistrationChallenge(normalizedEmail, sessionHash, otp));
+        }
+
+        // Send email outside DB transaction so no row locks wait on SMTP.
+        try {
+            emailService.sendVerificationCode(normalizedEmail, otp, VerificationPurpose.REGISTER_EMAIL);
+        } catch (EmailDeliveryException ex) {
+            runInNewWriteTx(() -> {
+                challengeRepo.findById(prepared.entityId()).ifPresent(ch -> {
+                    ch.setStatus(VerificationStatus.INVALIDATED);
+                    ch.setOtpHash(null);
+                    challengeRepo.saveAndFlush(ch);
+                });
+                return null;
+            });
+            throw ex;
+        }
+
+        log.info("Issued registration OTP challenge (purpose=REGISTER_EMAIL)");
+        return new OtpSendResponse(
+                "If this email is eligible for registration, a verification code has been sent.",
+                prepared.challengeId(),
+                OtpCryptoUtil.maskEmail(normalizedEmail),
+                OTP_EXPIRY_SECONDS,
+                RESEND_COOLDOWN_SECONDS
+        );
+    }
+
+    private PreparedChallenge prepareNewRegistrationChallenge(
+            String normalizedEmail, String sessionHash, String otp) {
+        LocalDateTime now = LocalDateTime.now();
+
+        Optional<VerificationChallenge> latestOpt = challengeRepo
+                .findTopByTargetEmailAndPurposeOrderByCreatedAtDesc(
+                        normalizedEmail, VerificationPurpose.REGISTER_EMAIL);
+        if (latestOpt.isPresent()) {
+            VerificationChallenge latest = latestOpt.get();
+            long elapsedSeconds = Duration.between(latest.getLastSentAt(), now).getSeconds();
+            if (elapsedSeconds < RESEND_COOLDOWN_SECONDS && latest.getStatus() != VerificationStatus.INVALIDATED) {
+                long wait = RESEND_COOLDOWN_SECONDS - Math.max(0, elapsedSeconds);
+                throw new TooManyRequestsException(
+                        "Please wait " + wait + " seconds before requesting another verification code.",
+                        wait
+                );
+            }
+        }
+
+        LocalDateTime oneHourAgo = now.minusHours(1);
+        long sendsLastHour = challengeRepo.countByTargetEmailAndPurposeAndCreatedAtAfter(
+                normalizedEmail, VerificationPurpose.REGISTER_EMAIL, oneHourAgo);
+        if (sendsLastHour >= MAX_SENDS_PER_HOUR) {
+            throw new TooManyRequestsException(
+                    "Too many verification codes requested. Please try again later.",
+                    300
+            );
+        }
+        long attemptsLastHour = challengeRepo.sumAttemptsByEmailSince(
+                normalizedEmail, VerificationPurpose.REGISTER_EMAIL, oneHourAgo);
+        if (attemptsLastHour >= MAX_TOTAL_ATTEMPTS_PER_HOUR) {
+            throw new TooManyRequestsException(
+                    "Too many verification attempts. Please try again later.",
+                    300
+            );
+        }
+
+        List<VerificationChallenge> existingActive = challengeRepo
+                .findWithLockByTargetEmailAndPurposeAndStatusIn(
+                        normalizedEmail, VerificationPurpose.REGISTER_EMAIL, ACTIVE_STATUSES);
+        for (VerificationChallenge active : existingActive) {
+            active.setStatus(VerificationStatus.INVALIDATED);
+            active.setOtpHash(null);
+            active.setVerificationTokenHash(null);
+        }
+        if (!existingActive.isEmpty()) {
+            challengeRepo.saveAllAndFlush(existingActive);
+        }
+
+        String challengeId = UUID.randomUUID().toString();
+        String otpHash = hashEmailOtp(challengeId, normalizedEmail, otp);
+
+        VerificationChallenge challenge = new VerificationChallenge();
+        challenge.setChallengeId(challengeId);
+        challenge.setUser(null);
+        challenge.setTargetEmail(normalizedEmail);
+        challenge.setPurpose(VerificationPurpose.REGISTER_EMAIL);
+        challenge.setSessionHash(sessionHash);
+        challenge.setOtpHash(otpHash);
+        challenge.setStatus(VerificationStatus.PENDING);
+        challenge.setAttempts(0);
+        challenge.setCreatedAt(now);
+        challenge.setLastSentAt(now);
+        challenge.setExpiresAt(now.plusSeconds(OTP_EXPIRY_SECONDS));
+
+        VerificationChallenge saved = challengeRepo.saveAndFlush(challenge);
+        return new PreparedChallenge(saved.getId(), saved.getChallengeId(), normalizedEmail);
+    }
+
+    public OtpVerifyResponse verifyRegistrationOtp(
+            String rawEmail, String sessionHash, String challengeId, String otp) {
+        if (sessionHash == null || sessionHash.isBlank()) {
+            throw new BadRequestException("Invalid or expired verification session. Please request a new code.");
+        }
+        if (challengeId == null || challengeId.isBlank() || otp == null || otp.isBlank()) {
+            throw new BadRequestException("Challenge ID and 6-digit verification code are required.");
+        }
+        String normalizedEmail = normalizeEmail(rawEmail);
+
+        // Execute inside REQUIRES_NEW so failed attempt increments commit before throwing!
+        VerifyOutcome outcome = runInNewWriteTx(() ->
+                verifyRegistrationOtpInTx(normalizedEmail, sessionHash, challengeId.trim(), otp.trim()));
+        if (outcome.error() != null) {
+            throw outcome.error();
+        }
+        return outcome.response();
+    }
+
+    private VerifyOutcome verifyRegistrationOtpInTx(
+            String normalizedEmail, String sessionHash, String challengeId, String otp) {
+        VerificationChallenge challenge = challengeRepo
+                .findWithLockByChallengeIdAndTargetEmailAndPurpose(
+                        challengeId, normalizedEmail, VerificationPurpose.REGISTER_EMAIL)
+                .orElse(null);
+
+        if (challenge == null) {
+            return new VerifyOutcome(null, new BadRequestException("Invalid or expired verification code."));
+        }
+        if (!OtpCryptoUtil.constantTimeEquals(challenge.getSessionHash(), sessionHash)) {
+            return new VerifyOutcome(null, new BadRequestException("Verification code must be used in the same session."));
+        }
+        if (challenge.getStatus() != VerificationStatus.PENDING) {
+            return new VerifyOutcome(null, new BadRequestException(
+                    "This verification code is no longer valid. Please request a new code."));
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        if (now.isAfter(challenge.getExpiresAt())) {
+            challenge.setStatus(VerificationStatus.EXPIRED);
+            challenge.setOtpHash(null);
+            challengeRepo.saveAndFlush(challenge);
+            return new VerifyOutcome(null, new BadRequestException(
+                    "This verification code has expired. Please request a new code."));
+        }
+
+        if (challenge.getAttempts() >= MAX_ATTEMPTS_PER_CHALLENGE) {
+            challenge.setStatus(VerificationStatus.INVALIDATED);
+            challenge.setOtpHash(null);
+            challengeRepo.saveAndFlush(challenge);
+            return new VerifyOutcome(null, new TooManyRequestsException(
+                    "Maximum verification attempts reached. Please request a new code.",
+                    60
+            ));
+        }
+
+        String expectedHash = challenge.getOtpHash();
+        String submittedHash = hashEmailOtp(challenge.getChallengeId(), normalizedEmail, otp);
+        if (!OtpCryptoUtil.constantTimeEquals(expectedHash, submittedHash)) {
+            int nextAttempts = challenge.getAttempts() + 1;
+            challenge.setAttempts(nextAttempts);
+            if (nextAttempts >= MAX_ATTEMPTS_PER_CHALLENGE) {
+                challenge.setStatus(VerificationStatus.INVALIDATED);
+                challenge.setOtpHash(null);
+                challengeRepo.saveAndFlush(challenge);
+                return new VerifyOutcome(null, new TooManyRequestsException(
+                        "Maximum verification attempts reached. Please request a new code.",
+                        60
+                ));
+            }
+            challengeRepo.saveAndFlush(challenge);
+            int remaining = MAX_ATTEMPTS_PER_CHALLENGE - nextAttempts;
+            return new VerifyOutcome(null, new BadRequestException(
+                    "Incorrect verification code. " + remaining + " attempt(s) remaining."));
+        }
+
+        String rawToken = OtpCryptoUtil.generateOpaqueToken();
+        challenge.setStatus(VerificationStatus.VERIFIED);
+        challenge.setOtpHash(null);
+        challenge.setVerifiedAt(now);
+        challenge.setVerificationTokenHash(hashEmailToken(rawToken, normalizedEmail));
+        challenge.setTokenExpiresAt(now.plusSeconds(TOKEN_EXPIRY_SECONDS));
+        challengeRepo.saveAndFlush(challenge);
+
+        log.info("Verified registration OTP challenge (purpose=REGISTER_EMAIL)");
+        return new VerifyOutcome(new OtpVerifyResponse(true, rawToken, TOKEN_EXPIRY_SECONDS), null);
+    }
+
+    @Transactional
+    public void consumeRegistrationToken(String rawEmail, String sessionHash, String rawToken) {
+        if (sessionHash == null || sessionHash.isBlank()) {
+            throw new BadRequestException("Registration session is invalid or expired. Please verify your email again.");
+        }
+        if (rawToken == null || rawToken.isBlank()) {
+            throw new BadRequestException("Email verification is required before creating an account.");
+        }
+
+        String normalizedEmail = normalizeEmail(rawEmail);
+        String tokenHash = hashEmailToken(rawToken.trim(), normalizedEmail);
+
+        VerificationChallenge challenge = challengeRepo
+                .findWithLockByVerificationTokenHashAndTargetEmailAndPurpose(
+                        tokenHash, normalizedEmail, VerificationPurpose.REGISTER_EMAIL)
+                .orElseThrow(() -> new BadRequestException(
+                        "Invalid or expired verification token. Please verify your email again."));
+
+        if (!OtpCryptoUtil.constantTimeEquals(challenge.getSessionHash(), sessionHash)) {
+            throw new BadRequestException(
+                    "Verification token is not valid for this session. Please verify your email again.");
+        }
+        if (challenge.getStatus() != VerificationStatus.VERIFIED) {
+            throw new BadRequestException(
+                    "This verification token has already been used or invalidated. Please verify your email again.");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        if (challenge.getTokenExpiresAt() == null || now.isAfter(challenge.getTokenExpiresAt())) {
+            challenge.setStatus(VerificationStatus.EXPIRED);
+            challenge.setVerificationTokenHash(null);
+            challengeRepo.saveAndFlush(challenge);
+            throw new BadRequestException(
+                    "Verification token has expired. Please verify your email again.");
+        }
+
+        challenge.setStatus(VerificationStatus.CONSUMED);
+        challenge.setConsumedAt(now);
+        challenge.setOtpHash(null);
+        challenge.setVerificationTokenHash(null);
+        challengeRepo.saveAndFlush(challenge);
+
+        List<VerificationChallenge> others = challengeRepo
+                .findWithLockByTargetEmailAndPurposeAndStatusIn(
+                        normalizedEmail, VerificationPurpose.REGISTER_EMAIL, ACTIVE_STATUSES);
+        for (VerificationChallenge other : others) {
+            other.setStatus(VerificationStatus.INVALIDATED);
+            other.setOtpHash(null);
+            other.setVerificationTokenHash(null);
+        }
+        if (!others.isEmpty()) {
+            challengeRepo.saveAllAndFlush(others);
+        }
+    }
+
+    private String hashEmailOtp(String challengeId, String normalizedEmail, String otp) {
+        return OtpCryptoUtil.hmacSha256Hex(
+                otpSecret,
+                "reg-otp|" + challengeId + "|" + normalizedEmail + "|" + otp
+        );
+    }
+
+    private String hashEmailToken(String rawToken, String normalizedEmail) {
+        return OtpCryptoUtil.hmacSha256Hex(
+                otpSecret,
+                "reg-tok|" + normalizedEmail + "|" + rawToken
+        );
+    }
+
+    private static String normalizeEmail(String rawEmail) {
+        return rawEmail == null ? "" : rawEmail.trim().toLowerCase();
+    }
+
     private <T> T runInNewWriteTx(java.util.function.Supplier<T> supplier) {
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
         tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
