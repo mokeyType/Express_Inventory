@@ -1,20 +1,23 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Canvas } from '@react-three/fiber'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Canvas, useFrame } from '@react-three/fiber'
 import { Environment, Lightformer } from '@react-three/drei'
 import * as THREE from 'three'
 import { HeroCartModel } from './HeroCartModel'
 
 /**
- * Fires once after the WebGL scene renders its initial frame so the static WebP
- * fallback can cross-fade out cleanly with zero blank flash.
+ * Fires once from inside useFrame after WebGL actually renders its first live frame.
+ * Prevents the static WebP fallback from fading out into an empty canvas when the user
+ * lands on a scrolled hash URL (e.g. /#features) while frameloop is paused.
  */
 function ReadySignal({ onReady }) {
-  useEffect(() => {
-    const id = window.requestAnimationFrame(() => {
+  const firedRef = useRef(false)
+
+  useFrame(() => {
+    if (!firedRef.current) {
+      firedRef.current = true
       onReady?.()
-    })
-    return () => window.cancelAnimationFrame(id)
-  }, [onReady])
+    }
+  })
 
   return null
 }
@@ -29,6 +32,7 @@ function HeroCartCanvas({ isActive, pointerRef, onReady, onContextLost }) {
   const [canvasEl, setCanvasEl] = useState(null)
 
   const handleCreated = useCallback((state) => {
+    state.camera.lookAt(0, -0.02, 0)
     setCanvasEl(state.gl.domElement)
   }, [])
 
@@ -50,13 +54,13 @@ function HeroCartCanvas({ isActive, pointerRef, onReady, onContextLost }) {
     <Canvas
       dpr={[1, 2]}
       frameloop={isActive ? 'always' : 'never'}
-      camera={{ position: [0.15, 1.32, 4.35], fov: 31, near: 0.1, far: 30 }}
+      camera={{ position: [0.04, 1.48, 5.45], fov: 30, near: 0.1, far: 30 }}
       gl={{
         alpha: true,
         antialias: true,
         powerPreference: 'high-performance',
         toneMapping: THREE.ACESFilmicToneMapping,
-        toneMappingExposure: 1.06,
+        toneMappingExposure: 1.02,
       }}
       onCreated={handleCreated}
       className="h-full w-full"
@@ -66,7 +70,7 @@ function HeroCartCanvas({ isActive, pointerRef, onReady, onContextLost }) {
       <Environment resolution={128} frames={1}>
         <Lightformer
           form="rect"
-          intensity={2.6}
+          intensity={2.2}
           color="#ffffff"
           position={[0, 5, 2]}
           rotation={[Math.PI / 2, 0, 0]}
@@ -74,7 +78,7 @@ function HeroCartCanvas({ isActive, pointerRef, onReady, onContextLost }) {
         />
         <Lightformer
           form="rect"
-          intensity={1.8}
+          intensity={1.7}
           color="#e4f2ff"
           position={[5, 2, 4]}
           rotation={[0, -Math.PI / 3, 0]}
@@ -82,7 +86,7 @@ function HeroCartCanvas({ isActive, pointerRef, onReady, onContextLost }) {
         />
         <Lightformer
           form="rect"
-          intensity={2.4}
+          intensity={2.5}
           color="#0ffcbe"
           position={[-5, 1.5, -2.5]}
           rotation={[0, Math.PI / 2.4, 0]}
@@ -90,7 +94,7 @@ function HeroCartCanvas({ isActive, pointerRef, onReady, onContextLost }) {
         />
         <Lightformer
           form="ring"
-          intensity={1.1}
+          intensity={1.0}
           color="#c9e6ff"
           position={[0, -4, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
@@ -99,10 +103,10 @@ function HeroCartCanvas({ isActive, pointerRef, onReady, onContextLost }) {
       </Environment>
 
       {/* Studio 3-point lighting */}
-      <hemisphereLight args={['#f4faff', '#0c4f8f', 1.15]} />
-      <directionalLight position={[4.2, 6.2, 5.2]} intensity={2.15} color="#ffffff" />
+      <hemisphereLight args={['#f0f7ff', '#0b4b8a', 1.05]} />
+      <directionalLight position={[4.2, 6.2, 5.2]} intensity={1.85} color="#ffffff" />
       <directionalLight position={[-4.5, 2.8, 1.8]} intensity={0.75} color="#d6ecff" />
-      <pointLight position={[-2.6, 1.6, -2.8]} intensity={2.2} distance={8} color="#0ffcbe" />
+      <pointLight position={[-2.6, 1.6, -2.8]} intensity={2.4} distance={8} color="#0ffcbe" />
 
       <HeroCartModel pointerRef={pointerRef} />
       <ReadySignal onReady={onReady} />

@@ -166,7 +166,7 @@ function HeroCart3D({ className = '' }) {
   return (
     <div
       ref={containerRef}
-      className={`relative mx-auto aspect-square w-full max-w-[300px] select-none sm:max-w-[340px] lg:max-w-[390px] ${className}`}
+      className={`relative mx-auto aspect-[6/5] w-full max-w-[340px] select-none sm:max-w-[400px] lg:max-w-[460px] ${className}`}
     >
       {/* Subtle mint radial halo anchoring the floating cart on the #106EBE hero surface */}
       <div
