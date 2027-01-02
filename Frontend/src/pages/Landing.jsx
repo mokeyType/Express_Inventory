@@ -1,6 +1,5 @@
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '@/context/useAuth'
-import Loader from '@/components/auth/Loader'
 import {
   BusinessSection,
   CallToAction,
@@ -15,17 +14,13 @@ import '@/components/landing/motion/landing-motion.css'
 
 /**
  * Public SaaS landing page for ExpressInventory.
- * Final cohesive flow: Navbar -> Hero -> Feature Carousel -> Workflow -> About -> FAQ -> Emerald CTA -> Footer.
- * Preserves existing session check and redirects authenticated users to /dashboard.
+ * Renders immediately without blocking on Render cold-start /auth/me checks;
+ * if an authenticated session is confirmed in the background, redirects to /dashboard.
  */
 function Landing() {
   const { isAuthenticated, loading } = useAuth()
 
-  if (loading) {
-    return <Loader message="Checking your session..." />
-  }
-
-  if (isAuthenticated) {
+  if (!loading && isAuthenticated) {
     return <Navigate to="/dashboard" replace />
   }
 

@@ -9,7 +9,6 @@ import { AnalyticsModel } from './AnalyticsModel'
 
 /**
  * Fires once from inside useFrame after WebGL actually renders its first live frame.
- * Prevents revealing an empty canvas when landing on a scrolled hash URL while paused.
  */
 function ReadySignal({ onReady }) {
   const firedRef = useRef(false)
@@ -25,17 +24,53 @@ function ReadySignal({ onReady }) {
 }
 
 /**
- * Single shared WebGL <Canvas> rendering all 4 ExpressInventory 3D hero assets
- * (QR Scanner, Analytics, Shopping Cart, Stocks) in a balanced 2×2 constellation.
- * - Uses ONE WebGL context & ONE render loop for peak GPU/CPU efficiency.
- * - Uses procedural Lightformer studio softboxes (zero external HDRI fetches).
- * - Pauses rendering completely (frameloop="never") whenever outside viewport or tab hidden.
+ * Keeps a model mounted & GPU-warm inside the shared Canvas while smoothly scaling
+ * it in/out. Sets visible=false once shrunk so inactive models cost zero draw calls.
  */
-function HeroCartCanvas({ isActive, pointerRef, onReady, onContextLost }) {
+function ShowcaseSlot({ active, targetScale = 1, position = [0, 0, 0], children }) {
+  const groupRef = useRef(null)
+  const scaleRef = useRef(active ? targetScale : 0.001)
+
+  useFrame((_state, delta) => {
+    const group = groupRef.current
+    if (!group) return
+
+    const dt = Math.min(delta, 0.05)
+    const goal = active ? targetScale : 0.001
+    const speed = active ? 7.5 : 10.5
+    const next = THREE.MathUtils.lerp(scaleRef.current, goal, 1 - Math.exp(-speed * dt))
+    scaleRef.current = Math.abs(next - goal) < 0.002 ? goal : next
+
+    const isVisible = scaleRef.current > 0.02
+    group.visible = isVisible
+    if (isVisible) {
+      group.scale.setScalar(scaleRef.current)
+    }
+  })
+
+  return (
+    <group
+      ref={groupRef}
+      position={position}
+      scale={active ? targetScale : 0.001}
+      visible={active}
+    >
+      {children}
+    </group>
+  )
+}
+
+/**
+ * Single shared WebGL <Canvas> displaying ONE large, hero-sized 3D model at a time:
+ * 0: Sales & Cart | 1: QR & Payments | 2: Inventory & Stocks | 3: Business Analytics
+ * - All 4 models stay GPU-warm for instant hitch-free transitions (inactive = visible:false).
+ * - Uses resolution=64 procedural studio softboxes & capped dpr={[1, 1.5]} for fast load.
+ */
+function HeroCartCanvas({ activeIndex, isActive, pointerRef, onReady, onContextLost }) {
   const [canvasEl, setCanvasEl] = useState(null)
 
   const handleCreated = useCallback((state) => {
-    state.camera.lookAt(0, 0.02, 0)
+    state.camera.lookAt(0, -0.02, 0)
     setCanvasEl(state.gl.domElement)
   }, [])
 
@@ -55,81 +90,77 @@ function HeroCartCanvas({ isActive, pointerRef, onReady, onContextLost }) {
 
   return (
     <Canvas
-      dpr={[1, 2]}
+      dpr={[1, 1.5]}
       frameloop={isActive ? 'always' : 'never'}
-      camera={{ position: [0.0, 0.34, 7.1], fov: 33, near: 0.1, far: 40 }}
+      camera={{ position: [0.04, 1.38, 5.25], fov: 31, near: 0.1, far: 30 }}
       gl={{
         alpha: true,
         antialias: true,
-        powerPreference: 'high-performance',
+        powerPreference: 'default',
         toneMapping: THREE.ACESFilmicToneMapping,
         toneMappingExposure: 1.04,
       }}
       onCreated={handleCreated}
       className="h-full w-full"
-      aria-label="Interactive 3D showcase of ExpressInventory tools: QR Payment Done, Analytics, Shopping Cart, and Stocks"
+      aria-label="Interactive 3D showcase cycling through Sales Cart, QR Payment Done, Stocks, and Analytics"
     >
-      {/* Shared procedural studio environment for crisp chrome & bevel reflections */}
-      <Environment resolution={128} frames={1}>
+      {/* Shared procedural studio environment (resolution 64 bakes 4x faster on frame 1) */}
+      <Environment resolution={64} frames={1}>
         <Lightformer
           form="rect"
           intensity={2.2}
           color="#ffffff"
-          position={[0, 6, 3]}
+          position={[0, 5, 2]}
           rotation={[Math.PI / 2, 0, 0]}
-          scale={[12, 8, 1]}
+          scale={[8, 6, 1]}
         />
         <Lightformer
           form="rect"
           intensity={1.7}
           color="#e4f2ff"
-          position={[7, 2, 5]}
+          position={[5, 2, 4]}
           rotation={[0, -Math.PI / 3, 0]}
-          scale={[7, 5, 1]}
+          scale={[5, 4, 1]}
         />
         <Lightformer
           form="rect"
           intensity={2.5}
           color="#0ffcbe"
-          position={[-7, 2, -3]}
+          position={[-5, 1.5, -2.5]}
           rotation={[0, Math.PI / 2.4, 0]}
-          scale={[6, 5, 1]}
+          scale={[4, 4, 1]}
         />
         <Lightformer
           form="ring"
           intensity={1.0}
           color="#c9e6ff"
-          position={[0, -5, 0]}
+          position={[0, -4, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
-          scale={12}
+          scale={8}
         />
       </Environment>
 
       {/* Studio 3-point lighting */}
       <hemisphereLight args={['#f0f7ff', '#0b4b8a', 1.1]} />
-      <directionalLight position={[5.2, 7.2, 6.2]} intensity={1.9} color="#ffffff" />
-      <directionalLight position={[-5.5, 3.4, 2.2]} intensity={0.78} color="#d6ecff" />
-      <pointLight position={[-3.2, 2.0, -3.0]} intensity={2.6} distance={12} color="#0ffcbe" />
+      <directionalLight position={[4.2, 6.2, 5.2]} intensity={1.9} color="#ffffff" />
+      <directionalLight position={[-4.5, 2.8, 1.8]} intensity={0.78} color="#d6ecff" />
+      <pointLight position={[-2.6, 1.6, -2.8]} intensity={2.4} distance={8} color="#0ffcbe" />
 
-      {/* Top-left: QR Code + Payment Done Status */}
-      <group position={[-1.6, 0.96, 0.08]} scale={0.76}>
-        <QrScannerModel pointerRef={pointerRef} />
-      </group>
-
-      {/* Top-right: Analytics */}
-      <group position={[1.62, 0.98, -0.04]} scale={0.78}>
-        <AnalyticsModel pointerRef={pointerRef} />
-      </group>
-
-      {/* Bottom-left: Shopping Cart */}
-      <group position={[-1.56, -0.88, 0.16]} scale={0.82}>
+      <ShowcaseSlot active={activeIndex === 0} targetScale={0.94} position={[0.04, -0.02, 0]}>
         <HeroCartModel pointerRef={pointerRef} />
-      </group>
+      </ShowcaseSlot>
 
-      {/* Bottom-right: Stocks */}
-      <group position={[1.62, -0.86, 0.08]} scale={0.78}>
+      <ShowcaseSlot active={activeIndex === 1} targetScale={0.96} position={[0, -0.02, 0]}>
+        <QrScannerModel pointerRef={pointerRef} />
+      </ShowcaseSlot>
+
+      <ShowcaseSlot active={activeIndex === 2} targetScale={0.96} position={[0, -0.06, 0]}>
         <StocksModel pointerRef={pointerRef} />
-      </group>
+      </ShowcaseSlot>
+
+      <ShowcaseSlot active={activeIndex === 3} targetScale={0.94} position={[0, -0.02, 0]}>
+        <AnalyticsModel pointerRef={pointerRef} />
+      </ShowcaseSlot>
 
       <ReadySignal onReady={onReady} />
     </Canvas>

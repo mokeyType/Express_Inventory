@@ -3,11 +3,13 @@ import { usePrefersReducedMotion } from '../motion/usePrefersReducedMotion'
 
 const HeroCartCanvas = lazy(() => import('./HeroCartCanvas'))
 
-const FALLBACK_ASSETS = [
-  { src: '/assets/qr-scanner-3d.webp', alt: '3D QR scanner with mint scan beam' },
-  { src: '/assets/analytics-3d.webp', alt: '3D analytics bar chart with trend arrow' },
-  { src: '/assets/hero-cart-3d.webp', alt: '3D shopping cart with product boxes' },
-  { src: '/assets/stocks-3d.webp', alt: '3D stacked inventory boxes on pallet' },
+const AUTO_ROTATE_MS = 5000
+
+const HERO_MODELS = [
+  { id: 'cart', label: 'Sales & Cart' },
+  { id: 'qr-paid', label: 'QR & Payments' },
+  { id: 'stocks', label: 'Inventory & Stocks' },
+  { id: 'analytics', label: 'Business Analytics' },
 ]
 
 class CanvasErrorBoundary extends Component {
@@ -20,7 +22,10 @@ class CanvasErrorBoundary extends Component {
     return { hasError: true }
   }
 
-  componentDidCatch() {
+  componentDidCatch(error) {
+    if (import.meta.env.DEV) {
+      console.error('Hero 3D scene failed to render:', error)
+    }
     this.props.onError?.()
   }
 
@@ -31,8 +36,7 @@ class CanvasErrorBoundary extends Component {
 }
 
 /**
- * Checks whether the current device can smoothly render interactive WebGL
- * without sacrificing mobile battery life or frame rate.
+ * Lightweight capability check without creating/losing a throwaway WebGL context.
  */
 function supportsInteractive3D() {
   if (typeof window === 'undefined') return false
@@ -45,30 +49,16 @@ function supportsInteractive3D() {
   if (!isWideViewport || !isFinePointer) return false
 
   if (typeof navigator !== 'undefined') {
-    if (typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 2) return false
-    if (typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 2) {
-      return false
-    }
+    if (typeof navigator.deviceMemory === 'number' && navigator.deviceMemory < 2) return false
   }
 
-  try {
-    const canvas = document.createElement('canvas')
-    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl')
-    if (!gl) return false
-    gl.getExtension('WEBGL_lose_context')?.loseContext()
-    return true
-  } catch {
-    return false
-  }
+  return typeof window.WebGLRenderingContext === 'function'
 }
 
 /**
- * ExpressInventory hero 4-asset 3D cluster (QR Scanner, Analytics, Shopping Cart, Stocks).
- * - On desktop/tablet capable devices: renders ALL 4 interactive models inside ONE shared
- *   lazy-loaded WebGL <Canvas> (zero mismatched image flash, single render loop).
- * - On mobile, low-spec, reduced-motion, or WebGL errors: never downloads the 3D chunk and
- *   shows a crisp 2×2 WebP fallback grid.
- * - Completely pauses WebGL rendering when scrolled outside the viewport or tab is hidden.
+ * ExpressInventory hero 3D showcase displaying ONE large interactive model at a time,
+ * smoothly cycling every 5 seconds (pausing on hover, offscreen, or hidden tab).
+ * - Zero overlapping fallback cards while compiling; seamless cart WebP only for mobile/reduced-motion/error.
  */
 function HeroCart3D({ className = '' }) {
   const containerRef = useRef(null)
@@ -76,6 +66,8 @@ function HeroCart3D({ className = '' }) {
   const prefersReducedMotion = usePrefersReducedMotion()
 
   const [canUseWebGL] = useState(() => supportsInteractive3D())
+  const [activeIndex, setActiveIndex] = useState(0)
+  const [hovered, setHovered] = useState(false)
   const [canvasReady, setCanvasReady] = useState(false)
   const [failed, setFailed] = useState(false)
   const [inView, setInView] = useState(true)
@@ -110,8 +102,18 @@ function HeroCart3D({ className = '' }) {
   }, [])
 
   const showInteractive = canUseWebGL && !prefersReducedMotion && !failed
-  const showStaticFallback = !showInteractive
   const isActive = inView && pageVisible && showInteractive
+
+  // Auto-advance one model every 5s once the live 3D scene is ready
+  useEffect(() => {
+    if (!showInteractive || !canvasReady || !isActive || hovered) return undefined
+
+    const timer = window.setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % HERO_MODELS.length)
+    }, AUTO_ROTATE_MS)
+
+    return () => window.clearInterval(timer)
+  }, [showInteractive, canvasReady, isActive, hovered, activeIndex])
 
   useEffect(() => {
     if (!showInteractive) return undefined
@@ -145,56 +147,89 @@ function HeroCart3D({ className = '' }) {
     setCanvasReady(false)
   }, [])
 
+  const currentModel = HERO_MODELS[activeIndex]
+
   return (
     <div
       ref={containerRef}
-      className={`relative mx-auto aspect-[11/8] w-full max-w-[440px] select-none sm:max-w-[540px] lg:max-w-[700px] ${className}`}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      className={`relative mx-auto flex w-full max-w-[360px] flex-col items-center select-none sm:max-w-[440px] lg:max-w-[520px] ${className}`}
     >
-      {/* Subtle mint radial halo anchoring the 4-model constellation on the #106EBE hero surface */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-[6%] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(15,252,190,0.2)_0%,rgba(255,255,255,0.08)_44%,transparent_72%)]"
-      />
-
-      {/* Optimized 2×2 WebP fallback grid ONLY for mobile, low-spec, reduced-motion, or WebGL errors */}
-      {showStaticFallback && (
-        <div className="grid h-full w-full grid-cols-2 items-center gap-3 p-2">
-          {FALLBACK_ASSETS.map((item) => (
-            <div
-              key={item.src}
-              className="flex aspect-square items-center justify-center overflow-hidden rounded-xl bg-white/10 p-2 backdrop-blur-xs ring-1 ring-white/15"
-            >
-              <img
-                src={item.src}
-                alt={item.alt}
-                width="320"
-                height="320"
-                loading="eager"
-                decoding="async"
-                className="h-full w-full object-contain [mask-image:radial-gradient(closest-side,#000_58%,transparent_96%)]"
-              />
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Single shared lazy-loaded WebGL canvas rendering all 4 interactive 3D models */}
-      {showInteractive && (
+      {/* Large focused single-model stage */}
+      <div className="relative aspect-[6/5] w-full">
+        {/* Clean subtle mint ambient halo (zero boxes or flashing images while compiling) */}
         <div
-          className={`absolute inset-0 transition-opacity duration-300 ease-out ${
-            canvasReady ? 'opacity-100' : 'opacity-0'
-          }`}
-        >
-          <CanvasErrorBoundary onError={handleFailure}>
-            <Suspense fallback={null}>
-              <HeroCartCanvas
-                isActive={isActive}
-                pointerRef={pointerRef}
-                onReady={handleReady}
-                onContextLost={handleFailure}
-              />
-            </Suspense>
-          </CanvasErrorBoundary>
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-[8%] rounded-full bg-[radial-gradient(circle,rgba(15,252,190,0.22)_0%,rgba(255,255,255,0.07)_44%,transparent_72%)]"
+        />
+
+        {/* Seamless blue-background cart fallback ONLY for mobile, reduced-motion, or WebGL error */}
+        {!showInteractive && (
+          <img
+            src="/assets/hero-cart-3d.webp"
+            alt="3D shopping cart filled with white, blue, and mint product boxes"
+            width="768"
+            height="768"
+            loading="eager"
+            decoding="async"
+            className="pointer-events-none mx-auto h-full w-auto max-w-full object-contain [mask-image:radial-gradient(closest-side,#000_48%,transparent_92%)]"
+          />
+        )}
+
+        {/* Single shared lazy-loaded WebGL canvas rendering one model at a time */}
+        {showInteractive && (
+          <div
+            className={`absolute inset-0 transition-opacity duration-300 ease-out ${
+              canvasReady ? 'opacity-100' : 'opacity-0'
+            }`}
+          >
+            <CanvasErrorBoundary onError={handleFailure}>
+              <Suspense fallback={null}>
+                <HeroCartCanvas
+                  activeIndex={activeIndex}
+                  isActive={isActive}
+                  pointerRef={pointerRef}
+                  onReady={handleReady}
+                  onContextLost={handleFailure}
+                />
+              </Suspense>
+            </CanvasErrorBoundary>
+          </div>
+        )}
+      </div>
+
+      {/* Minimal label + interactive dot controls matching the landing page's mint accent */}
+      {showInteractive && canvasReady && (
+        <div className="mt-2 flex flex-col items-center gap-2.5">
+          <span
+            key={currentModel.id}
+            className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[12px] font-medium tracking-[0.01em] text-white/95 backdrop-blur-xs"
+          >
+            {currentModel.label}
+          </span>
+          <div
+            className="flex items-center gap-2"
+            role="tablist"
+            aria-label="Choose 3D hero visual"
+          >
+            {HERO_MODELS.map((model, idx) => {
+              const selected = idx === activeIndex
+              return (
+                <button
+                  key={model.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  aria-label={`Show ${model.label}`}
+                  onClick={() => setActiveIndex(idx)}
+                  className={`h-2 rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0ffcbe]/70 ${
+                    selected ? 'w-6 bg-[#0ffcbe]' : 'w-2 bg-white/35 hover:bg-white/60'
+                  }`}
+                />
+              )
+            })}
+          </div>
         </div>
       )}
     </div>

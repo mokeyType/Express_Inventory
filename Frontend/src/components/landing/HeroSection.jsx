@@ -14,9 +14,9 @@ function HeroSection() {
     <section className="ei-landing-hero-surface relative overflow-x-clip border-b border-white/15 text-white">
       <MotionBackground variant="hero" />
 
-      <div className="relative z-10 mx-auto flex max-w-7xl flex-col items-center px-4 pb-16 pt-12 sm:px-6 sm:pt-16 lg:px-8 lg:pb-24 lg:pt-20">
-        {/* Top Hero Band: existing copy/CTAs paired cleanly with the 4-model 3D constellation */}
-        <div className="grid w-full grid-cols-1 items-center gap-10 lg:grid-cols-[0.94fr_1.06fr] lg:gap-8">
+      <div className="relative z-10 mx-auto flex max-w-6xl flex-col items-center px-4 pb-16 pt-12 sm:px-6 sm:pt-16 lg:px-8 lg:pb-24 lg:pt-20">
+        {/* Top Hero Band: existing copy/CTAs paired cleanly with the rotating 3D showcase */}
+        <div className="grid w-full grid-cols-1 items-center gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:gap-10">
           <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
             <p
               className="ei-hero-enter inline-flex items-center rounded-full border border-[#0ffcbe]/40 bg-[#0ffcbe]/12 px-3.5 py-1 text-[12px] font-semibold text-[#0ffcbe]"
