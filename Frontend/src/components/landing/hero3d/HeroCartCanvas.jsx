@@ -3,11 +3,13 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { Environment, Lightformer } from '@react-three/drei'
 import * as THREE from 'three'
 import { HeroCartModel } from './HeroCartModel'
+import { QrScannerModel } from './QrScannerModel'
+import { StocksModel } from './StocksModel'
+import { AnalyticsModel } from './AnalyticsModel'
 
 /**
  * Fires once from inside useFrame after WebGL actually renders its first live frame.
- * Prevents the static WebP fallback from fading out into an empty canvas when the user
- * lands on a scrolled hash URL (e.g. /#features) while frameloop is paused.
+ * Prevents revealing an empty canvas when landing on a scrolled hash URL while paused.
  */
 function ReadySignal({ onReady }) {
   const firedRef = useRef(false)
@@ -23,16 +25,17 @@ function ReadySignal({ onReady }) {
 }
 
 /**
- * Lazy-loaded React Three Fiber scene for the Hero shopping cart.
+ * Single shared WebGL <Canvas> rendering all 4 ExpressInventory 3D hero assets
+ * (QR Scanner, Analytics, Shopping Cart, Stocks) in a balanced 2×2 constellation.
+ * - Uses ONE WebGL context & ONE render loop for peak GPU/CPU efficiency.
  * - Uses procedural Lightformer studio softboxes (zero external HDRI fetches).
  * - Pauses rendering completely (frameloop="never") whenever outside viewport or tab hidden.
- * - Transparent alpha background blends seamlessly over the #106EBE hero grid surface.
  */
 function HeroCartCanvas({ isActive, pointerRef, onReady, onContextLost }) {
   const [canvasEl, setCanvasEl] = useState(null)
 
   const handleCreated = useCallback((state) => {
-    state.camera.lookAt(0, -0.02, 0)
+    state.camera.lookAt(0, 0.02, 0)
     setCanvasEl(state.gl.domElement)
   }, [])
 
@@ -54,61 +57,80 @@ function HeroCartCanvas({ isActive, pointerRef, onReady, onContextLost }) {
     <Canvas
       dpr={[1, 2]}
       frameloop={isActive ? 'always' : 'never'}
-      camera={{ position: [0.04, 1.48, 5.45], fov: 30, near: 0.1, far: 30 }}
+      camera={{ position: [0.0, 0.36, 7.35], fov: 32, near: 0.1, far: 40 }}
       gl={{
         alpha: true,
         antialias: true,
         powerPreference: 'high-performance',
         toneMapping: THREE.ACESFilmicToneMapping,
-        toneMappingExposure: 1.02,
+        toneMappingExposure: 1.04,
       }}
       onCreated={handleCreated}
       className="h-full w-full"
-      aria-label="Interactive 3D shopping cart with stacked inventory boxes"
+      aria-label="Interactive 3D showcase of ExpressInventory tools: QR Scanner, Analytics, Shopping Cart, and Stocks"
     >
-      {/* Procedural studio environment for crisp chrome & bevel reflections */}
+      {/* Shared procedural studio environment for crisp chrome & bevel reflections */}
       <Environment resolution={128} frames={1}>
         <Lightformer
           form="rect"
           intensity={2.2}
           color="#ffffff"
-          position={[0, 5, 2]}
+          position={[0, 6, 3]}
           rotation={[Math.PI / 2, 0, 0]}
-          scale={[8, 6, 1]}
+          scale={[12, 8, 1]}
         />
         <Lightformer
           form="rect"
           intensity={1.7}
           color="#e4f2ff"
-          position={[5, 2, 4]}
+          position={[7, 2, 5]}
           rotation={[0, -Math.PI / 3, 0]}
-          scale={[5, 4, 1]}
+          scale={[7, 5, 1]}
         />
         <Lightformer
           form="rect"
           intensity={2.5}
           color="#0ffcbe"
-          position={[-5, 1.5, -2.5]}
+          position={[-7, 2, -3]}
           rotation={[0, Math.PI / 2.4, 0]}
-          scale={[4, 4, 1]}
+          scale={[6, 5, 1]}
         />
         <Lightformer
           form="ring"
           intensity={1.0}
           color="#c9e6ff"
-          position={[0, -4, 0]}
+          position={[0, -5, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
-          scale={8}
+          scale={12}
         />
       </Environment>
 
       {/* Studio 3-point lighting */}
-      <hemisphereLight args={['#f0f7ff', '#0b4b8a', 1.05]} />
-      <directionalLight position={[4.2, 6.2, 5.2]} intensity={1.85} color="#ffffff" />
-      <directionalLight position={[-4.5, 2.8, 1.8]} intensity={0.75} color="#d6ecff" />
-      <pointLight position={[-2.6, 1.6, -2.8]} intensity={2.4} distance={8} color="#0ffcbe" />
+      <hemisphereLight args={['#f0f7ff', '#0b4b8a', 1.1]} />
+      <directionalLight position={[5.2, 7.2, 6.2]} intensity={1.9} color="#ffffff" />
+      <directionalLight position={[-5.5, 3.4, 2.2]} intensity={0.78} color="#d6ecff" />
+      <pointLight position={[-3.2, 2.0, -3.0]} intensity={2.6} distance={12} color="#0ffcbe" />
 
-      <HeroCartModel pointerRef={pointerRef} />
+      {/* Top-left: QR Scanner */}
+      <group position={[-1.54, 0.92, 0.08]} scale={0.62}>
+        <QrScannerModel pointerRef={pointerRef} />
+      </group>
+
+      {/* Top-right: Analytics */}
+      <group position={[1.54, 0.96, -0.04]} scale={0.64}>
+        <AnalyticsModel pointerRef={pointerRef} />
+      </group>
+
+      {/* Bottom-left: Shopping Cart */}
+      <group position={[-1.48, -0.84, 0.16]} scale={0.68}>
+        <HeroCartModel pointerRef={pointerRef} />
+      </group>
+
+      {/* Bottom-right: Stocks */}
+      <group position={[1.54, -0.82, 0.08]} scale={0.64}>
+        <StocksModel pointerRef={pointerRef} />
+      </group>
+
       <ReadySignal onReady={onReady} />
     </Canvas>
   )

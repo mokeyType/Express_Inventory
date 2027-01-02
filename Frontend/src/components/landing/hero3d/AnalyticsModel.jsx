@@ -81,14 +81,14 @@ function AnalyticsModel({ pointerRef }) {
       metalness: 0.1,
     })
     const barBlue = new THREE.MeshStandardMaterial({
-      color: '#106ebe',
-      roughness: 0.26,
-      metalness: 0.14,
-    })
-    const barDeep = new THREE.MeshStandardMaterial({
-      color: '#095296',
+      color: '#0b549a',
       roughness: 0.26,
       metalness: 0.16,
+    })
+    const barDeep = new THREE.MeshStandardMaterial({
+      color: '#073c70',
+      roughness: 0.26,
+      metalness: 0.18,
     })
     const barMint = new THREE.MeshStandardMaterial({
       color: CART_COLORS.mint,

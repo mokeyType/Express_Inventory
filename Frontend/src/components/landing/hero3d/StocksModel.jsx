@@ -38,9 +38,9 @@ function StocksModel({ pointerRef }) {
     })
 
     const blueTex = createBoxTexture({
-      baseColor: CART_COLORS.blueBox,
+      baseColor: '#084a87',
       tapeColor: 'rgba(255, 255, 255, 0.3)',
-      labelBg: 'rgba(255, 255, 255, 0.92)',
+      labelBg: 'rgba(255, 255, 255, 0.94)',
       labelInk: 'rgba(16, 110, 190, 0.56)',
     })
     const iceTex = createBoxTexture({

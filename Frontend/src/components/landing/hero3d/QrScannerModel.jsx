@@ -126,9 +126,9 @@ function QrScannerModel({ pointerRef }) {
       metalness: 0.06,
     })
     const blueAccent = new THREE.MeshStandardMaterial({
-      color: CART_COLORS.blueBox,
-      roughness: 0.3,
-      metalness: 0.14,
+      color: '#084a87',
+      roughness: 0.28,
+      metalness: 0.18,
     })
     const chrome = new THREE.MeshStandardMaterial({
       color: CART_COLORS.chrome,
