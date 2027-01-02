@@ -57,7 +57,7 @@ function HeroCartCanvas({ isActive, pointerRef, onReady, onContextLost }) {
     <Canvas
       dpr={[1, 2]}
       frameloop={isActive ? 'always' : 'never'}
-      camera={{ position: [0.0, 0.36, 7.35], fov: 32, near: 0.1, far: 40 }}
+      camera={{ position: [0.0, 0.34, 7.1], fov: 33, near: 0.1, far: 40 }}
       gl={{
         alpha: true,
         antialias: true,
@@ -67,7 +67,7 @@ function HeroCartCanvas({ isActive, pointerRef, onReady, onContextLost }) {
       }}
       onCreated={handleCreated}
       className="h-full w-full"
-      aria-label="Interactive 3D showcase of ExpressInventory tools: QR Scanner, Analytics, Shopping Cart, and Stocks"
+      aria-label="Interactive 3D showcase of ExpressInventory tools: QR Payment Done, Analytics, Shopping Cart, and Stocks"
     >
       {/* Shared procedural studio environment for crisp chrome & bevel reflections */}
       <Environment resolution={128} frames={1}>
@@ -111,23 +111,23 @@ function HeroCartCanvas({ isActive, pointerRef, onReady, onContextLost }) {
       <directionalLight position={[-5.5, 3.4, 2.2]} intensity={0.78} color="#d6ecff" />
       <pointLight position={[-3.2, 2.0, -3.0]} intensity={2.6} distance={12} color="#0ffcbe" />
 
-      {/* Top-left: QR Scanner */}
-      <group position={[-1.54, 0.92, 0.08]} scale={0.62}>
+      {/* Top-left: QR Code + Payment Done Status */}
+      <group position={[-1.6, 0.96, 0.08]} scale={0.76}>
         <QrScannerModel pointerRef={pointerRef} />
       </group>
 
       {/* Top-right: Analytics */}
-      <group position={[1.54, 0.96, -0.04]} scale={0.64}>
+      <group position={[1.62, 0.98, -0.04]} scale={0.78}>
         <AnalyticsModel pointerRef={pointerRef} />
       </group>
 
       {/* Bottom-left: Shopping Cart */}
-      <group position={[-1.48, -0.84, 0.16]} scale={0.68}>
+      <group position={[-1.56, -0.88, 0.16]} scale={0.82}>
         <HeroCartModel pointerRef={pointerRef} />
       </group>
 
       {/* Bottom-right: Stocks */}
-      <group position={[1.54, -0.82, 0.08]} scale={0.64}>
+      <group position={[1.62, -0.86, 0.08]} scale={0.78}>
         <StocksModel pointerRef={pointerRef} />
       </group>
 

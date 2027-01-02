@@ -148,7 +148,7 @@ function HeroCart3D({ className = '' }) {
   return (
     <div
       ref={containerRef}
-      className={`relative mx-auto aspect-[11/8] w-full max-w-[420px] select-none sm:max-w-[520px] lg:max-w-[660px] ${className}`}
+      className={`relative mx-auto aspect-[11/8] w-full max-w-[440px] select-none sm:max-w-[540px] lg:max-w-[700px] ${className}`}
     >
       {/* Subtle mint radial halo anchoring the 4-model constellation on the #106EBE hero surface */}
       <div

@@ -4,14 +4,14 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { CART_COLORS, createSoftShadowTexture } from './cartGeometry'
 
-const BASE_YAW = 0.28
+const BASE_YAW = 0.24
 const BASE_PITCH = 0.08
 const MAX_MOUSE_YAW = 0.22
 const MAX_MOUSE_PITCH = 0.1
 
 /**
- * Generates a crisp 256×256 procedural QR code card texture with rounded navy modules
- * and bright mint corner framing accents. Zero external network image requests.
+ * Generates a crisp 256×256 procedural QR code card texture with rounded navy modules,
+ * royal-blue finder centers, and bright mint corner framing accents.
  */
 function createQrCardTexture() {
   if (typeof document === 'undefined') return null
@@ -23,13 +23,12 @@ function createQrCardTexture() {
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
 
-  // Clean pure-white card surface
   ctx.fillStyle = '#f8fbff'
   ctx.fillRect(0, 0, size, size)
 
   // Subtle mint accent corner brackets
   ctx.strokeStyle = '#0ffcbe'
-  ctx.lineWidth = 8
+  ctx.lineWidth = 9
   ctx.lineCap = 'round'
   const m = 22
   const b = 34
@@ -47,7 +46,7 @@ function createQrCardTexture() {
     ctx.stroke()
   }
 
-  // Geometric rounded QR grid (deterministic pattern)
+  // Geometric rounded QR grid
   const cells = 9
   const pad = 48
   const step = (size - pad * 2) / cells
@@ -68,7 +67,7 @@ function createQrCardTexture() {
       if (pattern[r][c] === '1') {
         const isFinderCenter =
           (r === 1 && c === 1) || (r === 1 && c === 7) || (r === 7 && c === 1)
-        ctx.fillStyle = isFinderCenter ? '#106ebe' : '#0b1e36'
+        ctx.fillStyle = isFinderCenter ? '#084a87' : '#0b1e36'
         ctx.beginPath()
         ctx.roundRect(pad + c * step + 1.5, pad + r * step + 1.5, step - 3, step - 3, 3.5)
         ctx.fill()
@@ -84,38 +83,65 @@ function createQrCardTexture() {
 }
 
 /**
- * Generates a soft mint translucent scan beam gradient texture.
+ * Generates a crisp 256×96 procedural "Payment done" status pill canvas texture.
  */
-function createBeamTexture() {
+function createPaidPillTexture() {
   if (typeof document === 'undefined') return null
-  const w = 128
-  const h = 128
+
+  const w = 256
+  const h = 96
   const canvas = document.createElement('canvas')
   canvas.width = w
   canvas.height = h
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
 
-  const grad = ctx.createLinearGradient(0, 0, w, 0)
-  grad.addColorStop(0, 'rgba(15, 252, 190, 0.58)')
-  grad.addColorStop(0.55, 'rgba(15, 252, 190, 0.22)')
-  grad.addColorStop(1, 'rgba(15, 252, 190, 0.04)')
-  ctx.fillStyle = grad
+  ctx.fillStyle = '#f8fbff'
   ctx.fillRect(0, 0, w, h)
 
+  // Left mint status circle + crisp checkmark
+  ctx.fillStyle = '#0ffcbe'
+  ctx.beginPath()
+  ctx.arc(46, 48, 22, 0, Math.PI * 2)
+  ctx.fill()
+
+  ctx.strokeStyle = '#0b1e36'
+  ctx.lineWidth = 6
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.beginPath()
+  ctx.moveTo(36, 49)
+  ctx.lineTo(43, 56)
+  ctx.lineTo(57, 40)
+  ctx.stroke()
+
+  // Crisp readable "PAID" label & subtle status bar
+  ctx.fillStyle = '#0b1e36'
+  ctx.font = 'bold 34px Inter, system-ui, -apple-system, sans-serif'
+  ctx.textBaseline = 'middle'
+  ctx.fillText('PAID', 82, 41)
+
+  ctx.fillStyle = '#084a87'
+  ctx.beginPath()
+  ctx.roundRect(82, 62, 128, 10, 5)
+  ctx.fill()
+
   const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 4
   tex.needsUpdate = true
   return tex
 }
 
 /**
- * Procedural 3D QR Scanner asset matching the ExpressInventory cart palette:
- * white satin body, royal blue (#106EBE) accents, brushed chrome bezel,
- * glowing mint (#0FFCBE) scan beam & floating rounded QR card.
+ * Procedural 3D QR Code + Payment Done Status asset matching ExpressInventory's
+ * Blue (#106EBE / #084A87) + Mint (#0FFCBE) + White (#FFFFFF) palette.
+ * (Kept exported as QrScannerModel so HeroCartCanvas stays cleanly wired.)
  */
 function QrScannerModel({ pointerRef }) {
   const rootRef = useRef(null)
-  const scanLineRef = useRef(null)
+  const badgeRef = useRef(null)
+  const pillRef = useRef(null)
   const shadowRef = useRef(null)
   const elapsedRef = useRef(0)
 
@@ -125,75 +151,80 @@ function QrScannerModel({ pointerRef }) {
       roughness: 0.28,
       metalness: 0.06,
     })
-    const blueAccent = new THREE.MeshStandardMaterial({
+    const blueFrame = new THREE.MeshStandardMaterial({
       color: '#084a87',
       roughness: 0.28,
       metalness: 0.18,
     })
     const chrome = new THREE.MeshStandardMaterial({
       color: CART_COLORS.chrome,
-      roughness: 0.2,
-      metalness: 0.88,
-    })
-    const lensDark = new THREE.MeshStandardMaterial({
-      color: '#0e1f36',
-      roughness: 0.12,
-      metalness: 0.45,
+      roughness: 0.18,
+      metalness: 0.9,
     })
     const mintGlow = new THREE.MeshStandardMaterial({
       color: CART_COLORS.mint,
       emissive: CART_COLORS.mint,
-      emissiveIntensity: 0.55,
-      roughness: 0.22,
-      metalness: 0.1,
+      emissiveIntensity: 0.22,
+      roughness: 0.24,
+      metalness: 0.12,
     })
+    const checkDark = new THREE.MeshStandardMaterial({
+      color: '#0b1e36',
+      roughness: 0.3,
+      metalness: 0.12,
+    })
+
     const qrTex = createQrCardTexture()
     const qrFaceMat = new THREE.MeshStandardMaterial({
       map: qrTex,
-      roughness: 0.36,
+      roughness: 0.34,
       metalness: 0.04,
     })
-    const beamTex = createBeamTexture()
-    const beamMat = new THREE.MeshBasicMaterial({
-      map: beamTex,
-      transparent: true,
-      opacity: 0.55,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
+    const paidTex = createPaidPillTexture()
+    const paidFaceMat = new THREE.MeshStandardMaterial({
+      map: paidTex,
+      roughness: 0.32,
+      metalness: 0.04,
     })
     const shadowTex = createSoftShadowTexture()
 
-    // Scanner geometries
-    const headGeo = new RoundedBoxGeometry(0.96, 0.48, 0.56, 4, 0.14)
-    const capGeo = new RoundedBoxGeometry(0.84, 0.14, 0.46, 3, 0.06)
-    const bezelGeo = new RoundedBoxGeometry(0.1, 0.38, 0.48, 3, 0.04)
-    const lensGeo = new RoundedBoxGeometry(0.06, 0.28, 0.38, 2, 0.02)
-    const handleGeo = new RoundedBoxGeometry(0.32, 0.96, 0.36, 4, 0.12)
-    const gripGeo = new RoundedBoxGeometry(0.1, 0.68, 0.24, 3, 0.04)
-    const triggerGeo = new RoundedBoxGeometry(0.12, 0.22, 0.18, 3, 0.05)
-    const footGeo = new RoundedBoxGeometry(0.42, 0.14, 0.44, 3, 0.06)
+    // Chamfered QR card + sleek royal-blue backing border frame
+    const cardFrameGeo = new RoundedBoxGeometry(1.42, 1.42, 0.12, 4, 0.12)
+    const cardInnerGeo = new RoundedBoxGeometry(1.26, 1.26, 0.14, 3, 0.08)
 
-    // QR card geometry
-    const cardGeo = new RoundedBoxGeometry(0.08, 1.06, 1.06, 3, 0.08)
+    // Minimal stand base bar anchoring the QR display
+    const baseGeo = new RoundedBoxGeometry(1.18, 0.14, 0.44, 3, 0.06)
 
-    // Subtle trapezoid scan beam plane connecting lens to card
-    const beamGeo = new THREE.PlaneGeometry(0.88, 0.62)
+    // Floating circular "Payment Done" checkmark disc
+    const badgeDiscGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.12, 32)
+    const badgeRingGeo = new THREE.TorusGeometry(0.37, 0.042, 14, 36)
+    const checkShortGeo = new RoundedBoxGeometry(0.19, 0.085, 0.075, 2, 0.03)
+    const checkLongGeo = new RoundedBoxGeometry(0.36, 0.085, 0.075, 2, 0.03)
+
+    // Floating rounded "PAID" status pill
+    const pillGeo = new RoundedBoxGeometry(1.12, 0.42, 0.12, 3, 0.09)
 
     return {
-      materials: { whiteBody, blueAccent, chrome, lensDark, mintGlow, qrFaceMat, beamMat },
-      textures: [qrTex, beamTex, shadowTex].filter(Boolean),
-      geometries: [headGeo, capGeo, bezelGeo, lensGeo, handleGeo, gripGeo, triggerGeo, footGeo, cardGeo, beamGeo],
-      headGeo,
-      capGeo,
-      bezelGeo,
-      lensGeo,
-      handleGeo,
-      gripGeo,
-      triggerGeo,
-      footGeo,
-      cardGeo,
-      beamGeo,
+      materials: { whiteBody, blueFrame, chrome, mintGlow, checkDark, qrFaceMat, paidFaceMat },
+      textures: [qrTex, paidTex, shadowTex].filter(Boolean),
+      geometries: [
+        cardFrameGeo,
+        cardInnerGeo,
+        baseGeo,
+        badgeDiscGeo,
+        badgeRingGeo,
+        checkShortGeo,
+        checkLongGeo,
+        pillGeo,
+      ],
+      cardFrameGeo,
+      cardInnerGeo,
+      baseGeo,
+      badgeDiscGeo,
+      badgeRingGeo,
+      checkShortGeo,
+      checkLongGeo,
+      pillGeo,
       shadowTex,
     }
   }, [])
@@ -214,80 +245,83 @@ function QrScannerModel({ pointerRef }) {
     elapsedRef.current += dt
     const t = elapsedRef.current
 
-    const floatY = Math.sin(t * 1.5 + 0.6) * 0.055
-    const idleSway = Math.sin(t * 0.78) * 0.04
+    const floatY = Math.sin(t * 1.48 + 0.5) * 0.05
+    const idleSway = Math.sin(t * 0.74) * 0.035
 
     const px = pointerRef.current?.x ?? 0
     const py = pointerRef.current?.y ?? 0
 
     const lerpSpeed = 1 - Math.exp(-5.5 * dt)
-    root.position.y = THREE.MathUtils.lerp(root.position.y, floatY + 0.04, lerpSpeed)
-    root.rotation.y = THREE.MathUtils.lerp(root.rotation.y, BASE_YAW + px * MAX_MOUSE_YAW + idleSway, lerpSpeed)
+    root.position.y = THREE.MathUtils.lerp(root.position.y, floatY + 0.02, lerpSpeed)
+    root.rotation.y = THREE.MathUtils.lerp(
+      root.rotation.y,
+      BASE_YAW + px * MAX_MOUSE_YAW + idleSway,
+      lerpSpeed
+    )
     root.rotation.x = THREE.MathUtils.lerp(root.rotation.x, BASE_PITCH + py * MAX_MOUSE_PITCH, lerpSpeed)
 
-    if (scanLineRef.current) {
-      scanLineRef.current.position.y = Math.sin(t * 2.4) * 0.3
+    if (badgeRef.current) {
+      badgeRef.current.position.y = 0.62 + Math.sin(t * 2.1) * 0.045
+      badgeRef.current.rotation.z = Math.sin(t * 1.2) * 0.04
+    }
+
+    if (pillRef.current) {
+      pillRef.current.position.y = -0.34 + Math.sin(t * 1.85 + 1.0) * 0.035
     }
 
     if (shadowRef.current) {
-      const n = (floatY + 0.055) / 0.11
+      const n = (floatY + 0.05) / 0.1
       const s = 1 - n * 0.07
       shadowRef.current.scale.set(s, s, 1)
-      shadowRef.current.material.opacity = 0.7 - n * 0.18
+      shadowRef.current.material.opacity = 0.68 - n * 0.16
     }
   })
 
   return (
-    <group position={[0.04, -0.06, 0]} scale={0.94}>
+    <group position={[0, -0.06, 0]} scale={0.94}>
       <group ref={rootRef} rotation={[BASE_PITCH, BASE_YAW, 0]}>
-        {/* Handheld QR scanner tilted slightly toward the floating QR card */}
-        <group position={[-0.64, -0.02, 0.1]} rotation={[0, -0.1, -0.1]}>
-          {/* Main white rounded scanner head */}
-          <mesh position={[0.04, 0.42, 0]} geometry={resources.headGeo} material={resources.materials.whiteBody} />
-          {/* Royal blue upper cap crown */}
-          <mesh position={[0.0, 0.64, 0]} geometry={resources.capGeo} material={resources.materials.blueAccent} />
-          {/* Brushed chrome optical rim bezel */}
-          <mesh position={[0.5, 0.42, 0]} geometry={resources.bezelGeo} material={resources.materials.chrome} />
-          {/* Dark optical aperture */}
-          <mesh position={[0.53, 0.42, 0]} geometry={resources.lensGeo} material={resources.materials.lensDark} />
-          {/* Glowing mint emitter strip */}
-          <mesh position={[0.56, 0.42, 0]} material={resources.materials.mintGlow}>
-            <boxGeometry args={[0.025, 0.055, 0.28]} />
+        {/* Main rounded QR display card with sleek royal-blue bevel frame */}
+        <group position={[-0.14, 0.1, -0.06]}>
+          <mesh geometry={resources.cardFrameGeo} material={resources.materials.blueFrame} />
+          <mesh geometry={resources.cardInnerGeo} material={resources.materials.whiteBody} />
+          {/* Front & back QR code faces */}
+          <mesh position={[0, 0, 0.075]} material={resources.materials.qrFaceMat}>
+            <planeGeometry args={[1.1, 1.1]} />
           </mesh>
-
-          {/* Ergonomic handle */}
-          <group position={[-0.18, -0.16, 0]} rotation={[0, 0, -0.28]}>
-            <mesh geometry={resources.handleGeo} material={resources.materials.whiteBody} />
-            <mesh position={[-0.13, -0.02, 0]} geometry={resources.gripGeo} material={resources.materials.blueAccent} />
-            <mesh position={[0.16, 0.2, 0]} geometry={resources.triggerGeo} material={resources.materials.mintGlow} />
-            <mesh position={[0, -0.46, 0]} geometry={resources.footGeo} material={resources.materials.blueAccent} />
-          </group>
+          <mesh
+            position={[0, 0, -0.075]}
+            rotation={[0, Math.PI, 0]}
+            material={resources.materials.qrFaceMat}
+          >
+            <planeGeometry args={[1.1, 1.1]} />
+          </mesh>
         </group>
 
-        {/* Translucent glowing mint scan beam */}
-        <mesh position={[0.26, 0.26, 0.02]} rotation={[0, -0.08, -0.12]} geometry={resources.beamGeo} material={resources.materials.beamMat} />
+        {/* Minimal royal-blue stand base anchoring the QR card */}
+        <mesh position={[-0.14, -0.68, -0.06]} geometry={resources.baseGeo} material={resources.materials.blueFrame} />
 
-        {/* Floating rounded white QR code card */}
-        <group position={[0.74, 0.16, -0.06]} rotation={[0, -0.26, 0.04]}>
-          <mesh geometry={resources.cardGeo} material={resources.materials.whiteBody} />
-          {/* Printed QR code face facing scanner/camera */}
-          <mesh position={[-0.045, 0, 0]} rotation={[0, -Math.PI / 2, 0]} material={resources.materials.qrFaceMat}>
-            <planeGeometry args={[0.92, 0.92]} />
-          </mesh>
-          <mesh position={[0.045, 0, 0]} rotation={[0, Math.PI / 2, 0]} material={resources.materials.qrFaceMat}>
-            <planeGeometry args={[0.92, 0.92]} />
-          </mesh>
-          {/* Animated mint laser scan bar sweeping across the QR card */}
-          <mesh ref={scanLineRef} position={[-0.052, 0, 0]} material={resources.materials.mintGlow}>
-            <boxGeometry args={[0.016, 0.028, 0.86]} />
+        {/* Floating mint circular "Payment Done" checkmark badge */}
+        <group ref={badgeRef} position={[0.58, 0.62, 0.24]} rotation={[0, -0.1, 0]}>
+          <mesh rotation={[Math.PI / 2, 0, 0]} geometry={resources.badgeDiscGeo} material={resources.materials.mintGlow} />
+          <mesh geometry={resources.badgeRingGeo} material={resources.materials.chrome} />
+          {/* Crisp 3D dark-navy checkmark on front face */}
+          <mesh position={[-0.08, -0.03, 0.065]} rotation={[0, 0, -0.78]} geometry={resources.checkShortGeo} material={resources.materials.checkDark} />
+          <mesh position={[0.07, 0.02, 0.065]} rotation={[0, 0, 0.78]} geometry={resources.checkLongGeo} material={resources.materials.checkDark} />
+        </group>
+
+        {/* Floating "PAID" confirmation status pill */}
+        <group ref={pillRef} position={[0.48, -0.34, 0.28]} rotation={[0, -0.12, 0.02]}>
+          <mesh geometry={resources.pillGeo} material={resources.materials.whiteBody} />
+          <mesh position={[0, 0, 0.064]} material={resources.materials.paidFaceMat}>
+            <planeGeometry args={[1.0, 0.36]} />
           </mesh>
         </group>
       </group>
 
       {resources.shadowTex && (
         <mesh ref={shadowRef} position={[0, -0.92, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[2.8, 1.8]} />
-          <meshBasicMaterial map={resources.shadowTex} transparent opacity={0.65} depthWrite={false} />
+          <planeGeometry args={[2.5, 1.7]} />
+          <meshBasicMaterial map={resources.shadowTex} transparent opacity={0.64} depthWrite={false} />
         </mesh>
       )}
     </group>
