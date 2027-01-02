@@ -4,7 +4,7 @@ import { Button } from '@/components/ui'
 import { Reveal } from './motion'
 
 /**
- * Distinctive deep emerald closing CTA with subtle aligned grid and restrained glow.
+ * Dominant Blue (#106EBE) closing CTA with Bright Mint (#0FFCBE) highlight and primary action.
  */
 function CallToAction() {
   return (
@@ -18,12 +18,13 @@ function CallToAction() {
             id="cta-heading"
             className="ei-display-heading text-[30px] font-bold leading-[1.15] tracking-[-0.025em] text-white sm:text-[40px]"
           >
-            Your store. Under control.
+            Your store.{' '}
+            <span className="text-[#0ffcbe]">Under control.</span>
           </h2>
         </Reveal>
 
         <Reveal delay={40}>
-          <p className="mt-3.5 max-w-xl text-[15px] leading-relaxed text-white/80 sm:text-[17px]">
+          <p className="mt-3.5 max-w-xl text-[15px] leading-relaxed text-[#eaf4fc]/90 sm:text-[17px]">
             Spend less time managing your inventory and more time running your business.
           </p>
         </Reveal>
@@ -35,7 +36,7 @@ function CallToAction() {
           <Button
             asChild
             size="lg"
-            className="group w-full bg-white text-[#0f4c36] hover:bg-white/92 active:translate-y-px sm:w-auto"
+            className="group w-full bg-[#0ffcbe] font-semibold text-[#0b1523] shadow-[0_4px_14px_rgba(11,21,35,0.22)] hover:bg-[#0be3aa] active:translate-y-px sm:w-auto"
           >
             <Link to="/register">
               <span>Get started</span>
@@ -46,7 +47,7 @@ function CallToAction() {
             asChild
             variant="outline"
             size="lg"
-            className="w-full border-white/30 bg-white/5 text-white hover:bg-white/12 hover:text-white active:translate-y-px sm:w-auto"
+            className="w-full border-white/40 bg-transparent text-white hover:bg-white/12 hover:text-white active:translate-y-px sm:w-auto"
           >
             <Link to="/login">Log in</Link>
           </Button>

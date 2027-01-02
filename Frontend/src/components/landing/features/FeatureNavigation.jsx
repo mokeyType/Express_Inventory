@@ -84,7 +84,7 @@ function FeatureNavigation({ slides, activeIndex, onSelect }) {
                 <motion.span
                   layoutId={reducedMotion ? undefined : 'ei-feature-tab-pill'}
                   transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                  className="absolute inset-0 rounded-md border border-primary/30 bg-primary-subtle shadow-[0_1px_2px_rgba(23,107,77,0.1)]"
+                  className="absolute inset-0 rounded-md border border-primary/30 bg-primary-subtle shadow-[0_1px_2px_rgba(16,110,190,0.14)]"
                   aria-hidden="true"
                 />
               )}

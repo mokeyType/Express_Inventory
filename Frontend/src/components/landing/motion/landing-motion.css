@@ -1,6 +1,54 @@
-/* ExpressInventory Public Landing Page Motion Styles
- * Strictly scoped to the Landing page — never imported by authenticated or auth routes.
+/* ExpressInventory Public Landing Page Motion & Blue/Mint/White Brand Tokens
+ * Strictly scoped to .ei-landing-theme — authenticated pages retain their existing tokens.
  */
+
+.ei-landing-theme {
+  --landing-blue: #106ebe;
+  --landing-blue-deep: #09599e;
+  --landing-blue-light: #eaf4fc;
+  --landing-mint: #0ffcbe;
+  --landing-mint-hover: #0be3aa;
+  --landing-navy: #0b1523;
+  --landing-navy-surface: #142338;
+
+  /* Scoped semantic token overrides for Landing light mode */
+  --color-primary: #106ebe;
+  --color-primary-hover: #09599e;
+  --color-primary-subtle: #eaf4fc;
+  --color-primary-foreground: #ffffff;
+  --color-bg: #f5f8fc;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #eaf4fc;
+  --color-surface-muted: #dcebfa;
+  --color-text: #10243a;
+  --color-text-secondary: #607386;
+  --color-text-muted: #607386;
+  --color-border: #d5e5f4;
+  --color-border-strong: #b6d1ea;
+  --color-focus-ring: rgba(16, 110, 190, 0.3);
+  --shadow-popover: 0 6px 20px rgba(16, 110, 190, 0.08), 0 1px 3px rgba(16, 36, 58, 0.06);
+  --shadow-dialog: 0 18px 44px rgba(11, 21, 35, 0.18), 0 4px 12px rgba(16, 110, 190, 0.12);
+}
+
+.dark .ei-landing-theme {
+  /* Scoped semantic token overrides for Landing dark mode */
+  --color-primary: #4ea8f5;
+  --color-primary-hover: #3b96e5;
+  --color-primary-subtle: rgba(16, 110, 190, 0.24);
+  --color-primary-foreground: #0b1523;
+  --color-bg: #0b1523;
+  --color-surface: #142338;
+  --color-surface-subtle: #1b2f4a;
+  --color-surface-muted: #243c5c;
+  --color-text: #ffffff;
+  --color-text-secondary: #a8bdd4;
+  --color-text-muted: #8ea6c0;
+  --color-border: rgba(234, 244, 252, 0.14);
+  --color-border-strong: rgba(234, 244, 252, 0.26);
+  --color-focus-ring: rgba(15, 252, 190, 0.35);
+  --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.28);
+  --shadow-dialog: 0 22px 52px rgba(0, 0, 0, 0.55), 0 6px 18px rgba(16, 110, 190, 0.18);
+}
 
 .ei-display-heading {
   font-family: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
@@ -71,46 +119,62 @@
   }
 }
 
-/* --- Unified continuous grid & emerald radial glow system (CSS gradients only, zero DOM grid) --- */
+/* --- Unified continuous Blue/Mint grid & radial glow system (CSS gradients only) --- */
 .ei-landing-grid-continuous {
   background-image:
-    linear-gradient(to right, rgba(24, 34, 48, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(24, 34, 48, 0.05) 1px, transparent 1px);
+    linear-gradient(to right, rgba(16, 110, 190, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(16, 110, 190, 0.055) 1px, transparent 1px);
   background-size: 44px 44px;
   background-position: top center;
 }
 
 .dark .ei-landing-grid-continuous {
   background-image:
-    linear-gradient(to right, rgba(232, 238, 245, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(232, 238, 245, 0.055) 1px, transparent 1px);
+    linear-gradient(to right, rgba(15, 252, 190, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 252, 190, 0.045) 1px, transparent 1px);
 }
 
-/* Soft translucent scrims dial grid opacity down in content-heavy middle sections
-   without breaking the continuous 44px line alignment underneath */
+/* Bold #106EBE hero surface with translucent white grid and restrained mint glow */
+.ei-landing-hero-surface {
+  background-color: #106ebe;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.075) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.075) 1px, transparent 1px);
+  background-size: 44px 44px;
+  background-position: top center;
+}
+
+.dark .ei-landing-hero-surface {
+  background-color: #0d5da3;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+}
+
+/* Soft translucent scrims dial grid opacity down in content-heavy middle sections */
 .ei-landing-section-soft {
-  background-color: rgba(247, 248, 250, 0.42);
+  background-color: rgba(245, 248, 252, 0.55);
 }
 
 .ei-landing-section-subtle {
-  background-color: rgba(255, 255, 255, 0.48);
+  background-color: rgba(255, 255, 255, 0.62);
 }
 
 .dark .ei-landing-section-soft {
-  background-color: rgba(15, 20, 25, 0.42);
+  background-color: rgba(11, 21, 35, 0.52);
 }
 
 .dark .ei-landing-section-subtle {
-  background-color: rgba(22, 29, 36, 0.48);
+  background-color: rgba(20, 35, 56, 0.45);
 }
 
-/* Very subtle desktop-only cursor-following emerald glow */
+/* Very subtle desktop-only cursor-following mint glow */
 .ei-landing-cursor-glow {
   opacity: 0;
   background: radial-gradient(
     480px circle at var(--cursor-x, 50%) var(--cursor-y, 20%),
-    rgba(23, 107, 77, 0.065),
-    rgba(23, 107, 77, 0.02) 45%,
+    rgba(15, 252, 190, 0.07),
+    rgba(16, 110, 190, 0.03) 45%,
     transparent 72%
   );
   transition: opacity 320ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -123,8 +187,8 @@
 .dark .ei-landing-cursor-glow {
   background: radial-gradient(
     480px circle at var(--cursor-x, 50%) var(--cursor-y, 20%),
-    rgba(47, 163, 120, 0.095),
-    rgba(47, 163, 120, 0.03) 45%,
+    rgba(15, 252, 190, 0.09),
+    rgba(16, 110, 190, 0.04) 45%,
     transparent 72%
   );
 }
@@ -137,10 +201,10 @@
 
 .ei-landing-glow-hero {
   background: radial-gradient(
-    ellipse 64% 56% at 50% 56%,
-    rgba(23, 107, 77, 0.14) 0%,
-    rgba(23, 107, 77, 0.05) 45%,
-    transparent 76%
+    ellipse 62% 52% at 50% 60%,
+    rgba(15, 252, 190, 0.22) 0%,
+    rgba(15, 252, 190, 0.07) 42%,
+    transparent 74%
   );
 }
 
@@ -148,12 +212,12 @@
   background:
     radial-gradient(
       ellipse 46% 32% at 82% 24%,
-      rgba(23, 107, 77, 0.09) 0%,
+      rgba(16, 110, 190, 0.08) 0%,
       transparent 72%
     ),
     radial-gradient(
       ellipse 46% 32% at 18% 72%,
-      rgba(23, 107, 77, 0.08) 0%,
+      rgba(15, 252, 190, 0.08) 0%,
       transparent 72%
     );
 }
@@ -161,18 +225,18 @@
 .ei-landing-glow-cta {
   background: radial-gradient(
     ellipse 60% 72% at 50% 50%,
-    rgba(23, 107, 77, 0.13) 0%,
-    rgba(23, 107, 77, 0.04) 50%,
+    rgba(15, 252, 190, 0.18) 0%,
+    rgba(15, 252, 190, 0.05) 50%,
     transparent 78%
   );
 }
 
 .dark .ei-landing-glow-hero {
   background: radial-gradient(
-    ellipse 64% 56% at 50% 56%,
-    rgba(47, 163, 120, 0.17) 0%,
-    rgba(47, 163, 120, 0.06) 45%,
-    transparent 76%
+    ellipse 62% 52% at 50% 60%,
+    rgba(15, 252, 190, 0.2) 0%,
+    rgba(15, 252, 190, 0.06) 42%,
+    transparent 74%
   );
 }
 
@@ -180,12 +244,12 @@
   background:
     radial-gradient(
       ellipse 46% 32% at 82% 24%,
-      rgba(47, 163, 120, 0.11) 0%,
+      rgba(16, 110, 190, 0.14) 0%,
       transparent 72%
     ),
     radial-gradient(
       ellipse 46% 32% at 18% 72%,
-      rgba(47, 163, 120, 0.1) 0%,
+      rgba(15, 252, 190, 0.07) 0%,
       transparent 72%
     );
 }
@@ -193,8 +257,8 @@
 .dark .ei-landing-glow-cta {
   background: radial-gradient(
     ellipse 60% 72% at 50% 50%,
-    rgba(47, 163, 120, 0.16) 0%,
-    rgba(47, 163, 120, 0.05) 50%,
+    rgba(15, 252, 190, 0.16) 0%,
+    rgba(15, 252, 190, 0.05) 50%,
     transparent 78%
   );
 }
@@ -224,7 +288,7 @@
   opacity: 0;
   background: radial-gradient(
     420px circle at var(--tilt-gx, 50%) var(--tilt-gy, 20%),
-    rgba(23, 107, 77, 0.09),
+    rgba(15, 252, 190, 0.11),
     transparent 65%
   );
   transition: opacity 280ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -371,19 +435,27 @@
   animation: ei-sheet-slide-out 150ms ease-in both;
 }
 
-/* --- Deep emerald distinctive closing CTA surface --- */
+.ei-landing-theme .ei-nav-link::after {
+  background-color: #0ffcbe;
+}
+
+/* --- Bold #106EBE distinctive closing CTA surface --- */
 .ei-cta-surface {
-  background-color: #0f4c36;
+  background-color: #106ebe;
   background-image:
-    radial-gradient(ellipse 60% 75% at 50% 0%, rgba(47, 163, 120, 0.34), transparent 72%),
-    linear-gradient(to right, rgba(255, 255, 255, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+    radial-gradient(ellipse 62% 76% at 50% 0%, rgba(15, 252, 190, 0.2), transparent 72%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.075) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.075) 1px, transparent 1px);
   background-size: auto, 44px 44px, 44px 44px;
   background-position: center, top center, top center;
 }
 
 .dark .ei-cta-surface {
-  background-color: #0c3b2a;
+  background-color: #09599e;
+  background-image:
+    radial-gradient(ellipse 62% 76% at 50% 0%, rgba(15, 252, 190, 0.18), transparent 72%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.065) 1px, transparent 1px);
 }
 
 /* --- FAQ smooth CSS grid accordion --- */

@@ -64,22 +64,22 @@ function PublicNavbar() {
   return (
     <header
       className={cn(
-        'sticky top-0 z-40 border-b ei-transition',
+        'sticky top-0 z-40 border-b text-white ei-transition',
         scrolled
-          ? 'border-border bg-surface/92 shadow-[0_1px_2px_rgba(24,34,48,0.04)] backdrop-blur-md'
-          : 'border-border/70 bg-surface',
+          ? 'border-white/15 bg-[#09599e]/95 shadow-[0_2px_10px_rgba(11,21,35,0.2)] backdrop-blur-md'
+          : 'border-white/15 bg-[#106ebe]',
       )}
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <Link
           to="/"
-          className="flex shrink-0 items-center gap-2.5 rounded-sm ei-focus-ring"
+          className="flex shrink-0 items-center gap-2.5 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0ffcbe]"
           aria-label="ExpressInventory home"
         >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <Store className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#0ffcbe] text-[#0b1523]">
+            <Store className="h-[18px] w-[18px]" strokeWidth={2.2} aria-hidden="true" />
           </span>
-          <span className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">
+          <span className="text-[15px] font-semibold tracking-[-0.01em] text-white">
             ExpressInventory
           </span>
         </Link>
@@ -93,8 +93,8 @@ function PublicNavbar() {
                 href={item.href}
                 data-active={activeSection === item.sectionId ? 'true' : 'false'}
                 className={cn(
-                  'ei-nav-link rounded-sm text-[14px] font-medium ei-transition hover:text-foreground ei-focus-ring',
-                  activeSection === item.sectionId ? 'text-foreground' : 'text-muted-foreground',
+                  'ei-nav-link rounded-sm text-[14px] font-medium ei-transition hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0ffcbe]',
+                  activeSection === item.sectionId ? 'text-white' : 'text-white/80',
                 )}
               >
                 {item.label}
@@ -104,15 +104,28 @@ function PublicNavbar() {
 
           <div className="flex items-center gap-2">
             {isAuthenticated ? (
-              <Button asChild size="sm">
+              <Button
+                asChild
+                size="sm"
+                className="bg-[#0ffcbe] font-semibold text-[#0b1523] hover:bg-[#0be3aa]"
+              >
                 <Link to="/dashboard">Open dashboard</Link>
               </Button>
             ) : (
               <>
-                <Button asChild variant="ghost" size="sm">
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="sm"
+                  className="text-white hover:bg-white/12 hover:text-white"
+                >
                   <Link to="/login">Log in</Link>
                 </Button>
-                <Button asChild size="sm">
+                <Button
+                  asChild
+                  size="sm"
+                  className="bg-[#0ffcbe] font-semibold text-[#0b1523] hover:bg-[#0be3aa]"
+                >
                   <Link to="/register">Get started</Link>
                 </Button>
               </>
@@ -124,7 +137,7 @@ function PublicNavbar() {
         <Button
           variant="ghost"
           size="icon"
-          className="md:hidden"
+          className="text-white hover:bg-white/12 hover:text-white md:hidden"
           onClick={() => setMobileOpen(true)}
           aria-label="Open menu"
         >
@@ -138,18 +151,18 @@ function PublicNavbar() {
           <DialogPrimitive.Overlay className="ei-mobile-overlay fixed inset-0 z-50 bg-overlay md:hidden" />
           <DialogPrimitive.Content
             aria-describedby={undefined}
-            className="ei-mobile-sheet fixed inset-x-0 top-0 z-[55] border-b border-border bg-surface p-4 shadow-dialog focus:outline-none md:hidden"
+            className="ei-mobile-sheet fixed inset-x-0 top-0 z-[55] border-b border-white/15 bg-[#09599e] p-4 text-white shadow-dialog focus:outline-none md:hidden"
           >
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <DialogPrimitive.Title className="flex items-center gap-2.5 text-[15px] font-semibold text-foreground">
-                <span className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
-                  <Store className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
+            <div className="flex items-center justify-between border-b border-white/15 pb-3">
+              <DialogPrimitive.Title className="flex items-center gap-2.5 text-[15px] font-semibold text-white">
+                <span className="flex h-8 w-8 items-center justify-center rounded-md bg-[#0ffcbe] text-[#0b1523]">
+                  <Store className="h-[18px] w-[18px]" strokeWidth={2.2} aria-hidden="true" />
                 </span>
                 <span>ExpressInventory</span>
               </DialogPrimitive.Title>
               <DialogPrimitive.Close
                 aria-label="Close menu"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-sm text-muted-foreground ei-transition hover:bg-surface-subtle hover:text-foreground ei-focus-ring"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-sm text-white/80 ei-transition hover:bg-white/12 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </DialogPrimitive.Close>
@@ -161,28 +174,41 @@ function PublicNavbar() {
                   key={item.href}
                   href={item.href}
                   onClick={closeMobile}
-                  className="flex h-11 items-center rounded-sm px-2 text-[15px] font-medium text-foreground ei-transition hover:bg-surface-subtle ei-focus-ring"
+                  className="flex h-11 items-center rounded-sm px-2 text-[15px] font-medium text-white ei-transition hover:bg-white/10"
                 >
                   {item.label}
                 </a>
               ))}
             </nav>
 
-            <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4">
+            <div className="mt-4 flex flex-col gap-2 border-t border-white/15 pt-4">
               {isAuthenticated ? (
-                <Button asChild size="lg" className="w-full">
+                <Button
+                  asChild
+                  size="lg"
+                  className="w-full bg-[#0ffcbe] font-semibold text-[#0b1523] hover:bg-[#0be3aa]"
+                >
                   <Link to="/dashboard" onClick={closeMobile}>
                     Open dashboard
                   </Link>
                 </Button>
               ) : (
                 <>
-                  <Button asChild size="lg" className="w-full">
+                  <Button
+                    asChild
+                    size="lg"
+                    className="w-full bg-[#0ffcbe] font-semibold text-[#0b1523] hover:bg-[#0be3aa]"
+                  >
                     <Link to="/register" onClick={closeMobile}>
                       Get started
                     </Link>
                   </Button>
-                  <Button asChild variant="outline" size="lg" className="w-full">
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="lg"
+                    className="w-full border-white/35 bg-transparent text-white hover:bg-white/12 hover:text-white"
+                  >
                     <Link to="/login" onClick={closeMobile}>
                       Log in
                     </Link>

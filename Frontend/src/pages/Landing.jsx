@@ -30,7 +30,7 @@ function Landing() {
   }
 
   return (
-    <div className="min-h-screen w-full overflow-x-clip bg-surface text-foreground">
+    <div className="ei-landing-theme min-h-screen w-full overflow-x-clip bg-canvas text-foreground">
       <a
         href="#landing-main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-sm focus:bg-primary focus:px-3 focus:py-2 focus:text-[13px] focus:font-medium focus:text-primary-foreground"
