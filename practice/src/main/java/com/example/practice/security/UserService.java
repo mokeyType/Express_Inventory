@@ -84,24 +84,17 @@ public class UserService {
     ) {
         String normalizedEmail = request.getEmail().trim().toLowerCase();
 
-        // Anti-enumeration: if the email is already registered, return the exact same
-        // generic 200 OK response WITHOUT sending an email or revealing account existence.
-        if (userRepo.findByEmail(normalizedEmail).isPresent()) {
+        // Inform the user immediately if this email already has an account so they
+        // aren't sent to an OTP screen waiting for a code that will never arrive.
+        userRepo.findByEmail(normalizedEmail).ifPresent(existing -> {
             if (rateLimitService != null) {
                 rateLimitService.tryConsumeEmail(
                         normalizedEmail,
                         com.example.practice.ratelimit.RateLimitPolicy.EMAIL_REGISTER_OTP_SEND
                 );
             }
-            log.info("Suppressed registration OTP for already-registered email (anti-enumeration)");
-            return new OtpSendResponse(
-                    "If this email is eligible for registration, a verification code has been sent.",
-                    java.util.UUID.randomUUID().toString(),
-                    com.example.practice.util.OtpCryptoUtil.maskEmail(normalizedEmail),
-                    VerificationService.OTP_EXPIRY_SECONDS,
-                    VerificationService.RESEND_COOLDOWN_SECONDS
-            );
-        }
+            throwExistingEmailException(existing);
+        });
 
         return verificationService.sendRegistrationOtp(normalizedEmail, sessionHash);
     }

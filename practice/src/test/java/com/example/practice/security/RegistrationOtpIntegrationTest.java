@@ -129,7 +129,7 @@ class RegistrationOtpIntegrationTest {
     }
 
     @Test
-    void duplicateEmailReturnsGenericResponseWithoutSendingEmail() {
+    void duplicateEmailThrowsConflictWithoutSendingEmail() {
         String existingEmail = "existing-" + UUID.randomUUID() + "@example.com";
         User existing = new User();
         existing.setName("Existing");
@@ -143,8 +143,31 @@ class RegistrationOtpIntegrationTest {
         sendReq.setName("Someone Else");
         sendReq.setEmail(existingEmail);
 
-        OtpSendResponse resp = userService.sendRegistrationOtp(sendReq, sessionHash);
-        assertTrue(resp.getMessage().contains("If this email is eligible"));
+        com.example.practice.exception.ConflictException ex =
+                org.junit.jupiter.api.Assertions.assertThrows(
+                        com.example.practice.exception.ConflictException.class,
+                        () -> userService.sendRegistrationOtp(sendReq, sessionHash)
+                );
+        assertEquals("Email already registered", ex.getMessage());
+        verify(emailService, never()).sendVerificationCode(any(), any(), any());
+
+        // Google-only account returns a helpful provider message instead of sending an OTP
+        String googleEmail = "google-" + UUID.randomUUID() + "@example.com";
+        User googleUser = new User();
+        googleUser.setName("Google User");
+        googleUser.setEmail(googleEmail);
+        googleUser.setRole(User.Role.USER);
+        googleUser.setAuthProvider(User.AuthProvider.GOOGLE);
+        googleUser.setPassword(null);
+        userRepo.saveAndFlush(googleUser);
+
+        sendReq.setEmail(googleEmail);
+        com.example.practice.exception.WrongAuthProviderException googleEx =
+                org.junit.jupiter.api.Assertions.assertThrows(
+                        com.example.practice.exception.WrongAuthProviderException.class,
+                        () -> userService.sendRegistrationOtp(sendReq, sessionHash)
+                );
+        assertTrue(googleEx.getMessage().contains("Google"));
         verify(emailService, never()).sendVerificationCode(any(), any(), any());
     }
 

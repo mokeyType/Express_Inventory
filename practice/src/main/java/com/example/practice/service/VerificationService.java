@@ -437,7 +437,7 @@ public class VerificationService {
 
         log.info("Issued registration OTP challenge (purpose=REGISTER_EMAIL)");
         return new OtpSendResponse(
-                "If this email is eligible for registration, a verification code has been sent.",
+                "Verification code sent successfully.",
                 prepared.challengeId(),
                 OtpCryptoUtil.maskEmail(normalizedEmail),
                 OTP_EXPIRY_SECONDS,

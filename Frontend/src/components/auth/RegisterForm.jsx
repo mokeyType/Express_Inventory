@@ -128,7 +128,7 @@ function RegisterForm() {
       setMaskedEmail(data.maskedEmail || email.trim())
       setResendCountdown(Number(data.resendAfter ?? 60))
       setStep(2)
-      toast.success('If eligible, a 6-digit verification code has been sent to your email.')
+      toast.success('A 6-digit verification code has been sent to your email.')
     } catch (error) {
       const retryAfter = getRetryAfterSeconds(error)
       if (retryAfter > 0) {
