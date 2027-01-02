@@ -32,7 +32,7 @@ function FeatureCarousel({ slides, activeIndex, onChange, renderPreview }) {
     if (!node) return undefined
 
     const updateWidth = () => {
-      setContainerWidth(node.getBoundingClientRect().width)
+      setContainerWidth(Math.round(node.getBoundingClientRect().width))
     }
     updateWidth()
 
@@ -149,7 +149,7 @@ function FeatureCarousel({ slides, activeIndex, onChange, renderPreview }) {
                   style={{
                     width: containerWidth > 0 ? `${containerWidth}px` : `${100 / slides.length}%`,
                   }}
-                  className="shrink-0 py-2 sm:py-4"
+                  className="shrink-0 overflow-hidden px-4 py-4 sm:px-6 sm:py-5 lg:px-8"
                 >
                   <div className="grid min-h-[420px] grid-cols-1 items-center gap-8 lg:min-h-[430px] lg:grid-cols-12 lg:gap-12 xl:gap-16">
                     {/* Left column: editorial copy directly on open canvas */}
@@ -185,7 +185,7 @@ function FeatureCarousel({ slides, activeIndex, onChange, renderPreview }) {
                         <MousePointerClick className="h-3 w-3 text-primary" aria-hidden="true" />
                         <span>Try the interactive preview</span>
                       </div>
-                      <div className="flex-1 rounded-xl border border-border bg-surface/90 p-2.5 shadow-dialog sm:p-4">
+                      <div className="flex-1 rounded-xl border border-border bg-surface/95 p-2.5 shadow-popover sm:p-4">
                         {renderPreview(slide, isActive)}
                       </div>
                     </div>
