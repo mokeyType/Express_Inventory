@@ -33,8 +33,8 @@ function AppSidebar({ collapsed }) {
           aria-label="ExpressInventory"
           className="flex min-w-0 items-center gap-2.5 rounded-sm ei-focus-ring"
         >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <Store className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#106ebe] text-[#0ffcbe]">
+            <Store className="h-[18px] w-[18px]" strokeWidth={2.2} aria-hidden="true" />
           </span>
           {!collapsed && (
             <span className="truncate text-[15px] font-semibold tracking-[-0.01em] text-foreground">

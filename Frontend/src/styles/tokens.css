@@ -1,26 +1,30 @@
-/* ExpressInventory Global Design Tokens
- * Light mode is the default; .dark provides semantic counterparts for future theme toggling.
+/* ExpressInventory Global Design Tokens — Blue (#106EBE) + Mint (#0FFCBE) + White (#FFFFFF)
+ * Light mode is the default; .dark uses Deep Navy (#0B1523 / #142338) with Blue & Mint accents.
+ * Semantic status colours (success, warning, error) remain distinct for business states.
  */
 
 :root {
   /* Brand & interactive */
-  --color-primary: #176b4d;
-  --color-primary-hover: #12563e;
-  --color-primary-subtle: #e8f3ed;
+  --color-primary: #106ebe;
+  --color-primary-hover: #09599e;
+  --color-primary-subtle: #eaf4fc;
   --color-primary-foreground: #ffffff;
+  --color-accent-mint: #0ffcbe;
+  --color-accent-mint-hover: #0be3aa;
+  --color-accent-mint-foreground: #0b1523;
 
   /* Neutrals & surfaces */
-  --color-bg: #f7f8fa;
+  --color-bg: #f5f8fc;
   --color-surface: #ffffff;
-  --color-surface-subtle: #f1f4f8;
-  --color-surface-muted: #e9edf3;
-  --color-text: #182230;
-  --color-text-secondary: #64748b;
-  --color-text-muted: #7c8aa0;
-  --color-border: #e2e8f0;
-  --color-border-strong: #cbd5e1;
+  --color-surface-subtle: #eaf4fc;
+  --color-surface-muted: #dcebfa;
+  --color-text: #10243a;
+  --color-text-secondary: #607386;
+  --color-text-muted: #6c8094;
+  --color-border: #d5e5f4;
+  --color-border-strong: #b6d1ea;
 
-  /* Semantic statuses */
+  /* Semantic statuses (kept distinct from brand blue/mint) */
   --color-success: #15803d;
   --color-success-subtle: #dcfce7;
   --color-success-border: #bbf7d0;
@@ -34,8 +38,8 @@
   --color-error-foreground: #ffffff;
 
   /* Focus ring & overlay */
-  --color-focus-ring: rgba(23, 107, 77, 0.25);
-  --color-overlay: rgba(24, 34, 48, 0.45);
+  --color-focus-ring: rgba(16, 110, 190, 0.28);
+  --color-overlay: rgba(11, 21, 35, 0.5);
 
   /* Typography */
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
@@ -67,8 +71,8 @@
 
   /* Restrained elevation (used only for floating overlays) */
   --shadow-none: none;
-  --shadow-popover: 0 4px 16px rgba(24, 34, 48, 0.08), 0 1px 3px rgba(24, 34, 48, 0.06);
-  --shadow-dialog: 0 16px 40px rgba(24, 34, 48, 0.14), 0 4px 12px rgba(24, 34, 48, 0.08);
+  --shadow-popover: 0 6px 20px rgba(16, 110, 190, 0.08), 0 1px 3px rgba(16, 36, 58, 0.06);
+  --shadow-dialog: 0 18px 44px rgba(11, 21, 35, 0.16), 0 4px 12px rgba(16, 110, 190, 0.1);
 
   /* Motion */
   --duration-fast: 150ms;
@@ -77,22 +81,25 @@
 }
 
 .dark {
-  /* Brand & interactive */
-  --color-primary: #2fa378;
-  --color-primary-hover: #268964;
-  --color-primary-subtle: #143025;
-  --color-primary-foreground: #081410;
+  /* Brand & interactive (high-contrast blue & mint on deep navy) */
+  --color-primary: #4ea8f5;
+  --color-primary-hover: #3b96e5;
+  --color-primary-subtle: rgba(16, 110, 190, 0.24);
+  --color-primary-foreground: #0b1523;
+  --color-accent-mint: #0ffcbe;
+  --color-accent-mint-hover: #0be3aa;
+  --color-accent-mint-foreground: #0b1523;
 
-  /* Neutrals & surfaces */
-  --color-bg: #0f1419;
-  --color-surface: #161d24;
-  --color-surface-subtle: #1d2630;
-  --color-surface-muted: #24303c;
-  --color-text: #e8eef5;
-  --color-text-secondary: #94a3b8;
-  --color-text-muted: #7688a1;
-  --color-border: #26323f;
-  --color-border-strong: #334155;
+  /* Neutrals & surfaces (Deep Navy + Navy Surface) */
+  --color-bg: #0b1523;
+  --color-surface: #142338;
+  --color-surface-subtle: #1b2f4a;
+  --color-surface-muted: #243c5c;
+  --color-text: #ffffff;
+  --color-text-secondary: #a8bdd4;
+  --color-text-muted: #8ea6c0;
+  --color-border: rgba(234, 244, 252, 0.14);
+  --color-border-strong: rgba(234, 244, 252, 0.26);
 
   /* Semantic statuses */
   --color-success: #4ade80;
@@ -108,10 +115,10 @@
   --color-error-foreground: #140808;
 
   /* Focus ring & overlay */
-  --color-focus-ring: rgba(47, 163, 120, 0.35);
-  --color-overlay: rgba(0, 0, 0, 0.65);
+  --color-focus-ring: rgba(15, 252, 190, 0.35);
+  --color-overlay: rgba(5, 10, 18, 0.72);
 
   /* Overlays */
-  --shadow-popover: 0 6px 20px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.25);
-  --shadow-dialog: 0 20px 48px rgba(0, 0, 0, 0.55), 0 6px 16px rgba(0, 0, 0, 0.3);
+  --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.28);
+  --shadow-dialog: 0 22px 52px rgba(0, 0, 0, 0.58), 0 6px 18px rgba(16, 110, 190, 0.18);
 }
